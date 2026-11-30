@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    paths: ['index.html', 'css/**', 'js/**', 'android/**', '.github/workflows/android.yml']
+    paths: ['index.html', 'css/**', 'js/**', 'seslendir/**', 'android/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 jobs:
@@ -15,10 +15,14 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: APK derle
+      - name: APK'ları derle
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: Tiggo7Kokpit-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Seslendir-apk
+          path: android/seslendir/build/outputs/apk/debug/seslendir-debug.apk

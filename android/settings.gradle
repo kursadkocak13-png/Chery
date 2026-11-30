@@ -12,5 +12,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Tiggo7Kokpit"
+rootProject.name = "KokpitUygulamalari"
 include ':app'
+include ':seslendir'

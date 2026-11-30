@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f17">
+  <title>Seslendir</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
+      Seslendir
+    </h1>
+    <button id="btn-saved" class="ghost" type="button" aria-expanded="false" aria-controls="saved-panel">
+      Kayıtlı metinler <span id="saved-count" class="pill">0</span>
+    </button>
+  </header>
+
+  <main class="layout">
+    <section class="card text-card">
+      <div class="toolbar">
+        <button id="btn-paste" class="ghost small" type="button">Yapıştır</button>
+        <label class="ghost small file-btn">Dosya aç (.txt)<input id="file-input" type="file" accept=".txt,text/plain" hidden></label>
+        <button id="btn-save" class="ghost small" type="button">Kaydet</button>
+        <button id="btn-clear" class="ghost small" type="button">Temizle</button>
+        <span id="counter" class="counter">0 karakter</span>
+      </div>
+
+      <textarea id="text" spellcheck="true" placeholder="Seslendirilecek metni buraya yazın veya yapıştırın…"></textarea>
+      <div id="reader" class="reader" hidden></div>
+
+      <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+
+      <div class="controls">
+        <button id="btn-prev" class="round" type="button" title="Önceki cümle" aria-label="Önceki cümle">
+          <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+        </button>
+        <button id="btn-play" class="round primary" type="button" title="Seslendir" aria-label="Seslendir">
+          <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+        <button id="btn-next" class="round" type="button" title="Sonraki cümle" aria-label="Sonraki cümle">
+          <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+        <button id="btn-stop" class="round" type="button" title="Durdur ve düzenle" aria-label="Durdur">
+          <svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+        </button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+    </section>
+
+    <aside class="card settings">
+      <h2>Ses</h2>
+      <label class="field">
+        <span>Ses seçimi</span>
+        <select id="voice"></select>
+      </label>
+      <label class="check"><input id="only-tr" type="checkbox" checked> Yalnızca Türkçe sesler</label>
+      <p id="voice-warn" class="warn" hidden></p>
+      <div class="native-only">
+        <button id="btn-tts-settings" class="ghost small" type="button">Ses motoru ayarları</button>
+        <button id="btn-tts-install" class="ghost small" type="button">Türkçe ses paketi indir</button>
+      </div>
+
+      <label class="field">
+        <span>Hız <output id="rate-out">1.0×</output></span>
+        <input id="rate" type="range" min="0.5" max="2" step="0.05" value="1">
+      </label>
+      <label class="field">
+        <span>Ton <output id="pitch-out">1.0</output></span>
+        <input id="pitch" type="range" min="0.5" max="2" step="0.05" value="1">
+      </label>
+      <button id="btn-reset" class="link" type="button">Hız ve tonu sıfırla</button>
+
+      <h2>Ses dosyası</h2>
+      <div class="native-only">
+        <p class="hint">Metnin tamamını WAV dosyası olarak kaydeder.</p>
+        <button id="btn-export" class="ghost" type="button">Ses dosyası olarak kaydet</button>
+        <p id="export-status" class="hint" role="status"></p>
+      </div>
+      <p class="hint web-only">Ses dosyası kaydetme yalnızca Android uygulamasında çalışır.</p>
+    </aside>
+  </main>
+
+  <div id="saved-panel" class="drawer" hidden>
+    <div class="drawer-box card">
+      <div class="drawer-head">
+        <h2>Kayıtlı metinler</h2>
+        <button id="btn-saved-close" class="ghost small" type="button">Kapat</button>
+      </div>
+      <ul id="saved-list" class="saved-list"></ul>
+      <p id="saved-empty" class="hint">Henüz kayıtlı metin yok. "Kaydet" ile ekleyebilirsiniz.</p>
+    </div>
+  </div>
+
+  <script src="tts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

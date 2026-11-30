@@ -67,6 +67,24 @@ Seçim hatırlanır; arayüz ve kadranın NORMAL mod rengi değişir.
 | Boşluk | Oynat / duraklat |
 | , / . | Önceki / sonraki |
 
+## Seslendir – metni sese çevirme uygulaması
+
+Ayrı bir uygulama: `seslendir/` (web) ve `android/seslendir/` (APK). Cihazın kendi ses motorunu kullanır;
+ücretsizdir, Türkçe ses paketi yüklüyse internet gerekmez.
+
+- Metni yazın, yapıştırın ya da `.txt` dosyası açın (UTF-8 ve eski Windows Türkçe kodlaması)
+- Cümle cümle okur; okunan cümle ve (motor destekliyorsa) kelime vurgulanır
+- Oynat / duraklat / önceki-sonraki cümle; bir cümleye dokununca oradan okur
+- Ses seçimi, hız (0,5×–2×) ve ton ayarı; ayarlar ve taslak hatırlanır
+- Kayıtlı metinler (en fazla 50)
+- **Android:** metnin tamamını **WAV ses dosyası** olarak kaydetme; başka uygulamadan
+  *Paylaş → Seslendir* ve metin seçince çıkan menüden *Seslendir*
+- Türkçe ses yoksa: uygulamada **Türkçe ses paketi indir** (genelde Google Konuşma Hizmetleri)
+
+APK: GitHub → Actions → **Android APK** → `Seslendir-apk`, ya da `cd android && ./gradlew :seslendir:assembleDebug`
+→ `android/seslendir/build/outputs/apk/debug/seslendir-debug.apk`.
+Tarayıcıda: `seslendir/index.html` (Chrome, Edge, Safari; Türkçe ses tarayıcıya ve işletim sistemine bağlıdır).
+
 ## Dosya yapısı
 
 ```
@@ -82,6 +100,8 @@ js/themes.js          Renk temaları
 js/native.js          Android ↔ web köprüsü
 js/app.js             Ana döngü ve kontroller
 android/              Android uygulaması (WebView + Bluetooth OBD + medya izleyici)
+seslendir/            Seslendir web arayüzü (index.html, style.css, tts.js, app.js)
+android/seslendir/    Seslendir Android uygulaması (ses motoru, WAV kaydetme)
 ```
 
 Android derlemesi, depo kökündeki web dosyalarını otomatik olarak APK'ya kopyalar.
