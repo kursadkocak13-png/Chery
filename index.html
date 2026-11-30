@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05070c">
   <title>Tiggo 7 Kokpit</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -25,12 +26,17 @@
     <!-- ===== Multimedya ekranı ===== -->
     <section class="screen media-screen" id="media-view" aria-label="Multimedya">
       <div class="status-bar">
-        <span class="src">USB · Müzik</span>
+        <nav class="sources" aria-label="Ses kaynağı">
+          <button data-source="usb" class="active">USB</button>
+          <button data-source="radio">Radyo</button>
+          <button data-source="bt">Bluetooth</button>
+        </nav>
         <span id="hu-clock">--:--</span>
         <span id="hu-temp">-- °C</span>
       </div>
 
-      <div class="media-body">
+      <!-- USB / dosya oynatıcı -->
+      <div class="media-body source-pane" id="src-usb">
         <div class="now-playing">
           <canvas id="visualizer" aria-hidden="true"></canvas>
 
@@ -102,8 +108,106 @@
             </div>
           </div>
         </aside>
+        <input id="file-input" type="file" accept="audio/*" multiple hidden>
       </div>
-      <input id="file-input" type="file" accept="audio/*" multiple hidden>
+
+      <!-- İnternet radyosu -->
+      <div class="media-body source-pane" id="src-radio" hidden>
+        <div class="now-playing">
+          <div class="np-info">
+            <div id="radio-art" class="art">📻</div>
+            <div class="np-text">
+              <span id="radio-state" class="live-badge"></span>
+              <h2 id="radio-name">İstasyon seçin</h2>
+              <p id="radio-info"></p>
+            </div>
+          </div>
+          <div class="controls">
+            <button id="radio-fav" class="ctl fav" aria-label="Favorilere ekle">☆</button>
+            <button id="radio-prev" class="ctl" aria-label="Önceki istasyon">
+              <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+            </button>
+            <button id="radio-play" class="ctl play" aria-label="Oynat / durdur"></button>
+            <button id="radio-next" class="ctl" aria-label="Sonraki istasyon">
+              <svg viewBox="0 0 24 24"><path d="m6 18 8.5-6L6 6zM16 6h2v12h-2z"/></svg>
+            </button>
+            <span class="ctl" aria-hidden="true"></span>
+          </div>
+          <div class="volume-row">
+            <span class="ctl small" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg></span>
+            <input id="radio-volume" type="range" min="0" max="100" aria-label="Ses seviyesi">
+          </div>
+          <p class="hint">İnternet yayını çalınır; aracın FM tuner'ı kullanılmaz.</p>
+        </div>
+        <aside class="side">
+          <div class="pane">
+            <h3 class="pane-title">Favoriler</h3>
+            <ul id="radio-favs" class="playlist stations"></ul>
+            <h3 class="pane-title">İstasyon ara</h3>
+            <form id="radio-search-form" class="search">
+              <input id="radio-q" type="search" placeholder="Örn. Kral, Power, Virgin…" aria-label="İstasyon ara">
+              <button type="submit">Ara</button>
+            </form>
+            <p id="radio-status" class="pl-empty">Boş arama Türkiye'nin en popüler istasyonlarını listeler.</p>
+            <ul id="radio-results" class="playlist stations"></ul>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Bluetooth / telefon medyası -->
+      <div class="media-body source-pane bt-body" id="src-bt" hidden>
+        <div class="now-playing">
+          <div id="bt-now" class="bt-now" hidden>
+            <div class="np-info">
+              <div id="bt-art" class="art"></div>
+              <div class="np-text">
+                <span id="bt-app" class="np-index"></span>
+                <h2 id="bt-title"></h2>
+                <p id="bt-artist"></p>
+              </div>
+            </div>
+            <div class="seek-row">
+              <span id="bt-cur">0:00</span>
+              <div class="progress"><div id="bt-progress"></div></div>
+              <span id="bt-dur">0:00</span>
+            </div>
+            <div class="controls">
+              <button id="bt-prev" class="ctl" aria-label="Önceki">
+                <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+              </button>
+              <button id="bt-play" class="ctl play" aria-label="Oynat / duraklat"></button>
+              <button id="bt-next" class="ctl" aria-label="Sonraki">
+                <svg viewBox="0 0 24 24"><path d="m6 18 8.5-6L6 6zM16 6h2v12h-2z"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="np-empty">
+            <p id="bt-msg"></p>
+            <button id="bt-grant" class="btn-primary" hidden>Bildirim erişimi ver</button>
+            <button id="bt-settings" class="btn-secondary" hidden>Bluetooth ayarları</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Ayarlar: tema + OBD-II ===== -->
+    <section class="drive-panel settings" aria-label="Ayarlar">
+      <h2>Ayarlar</h2>
+      <div class="drive-grid">
+        <div class="group">
+          <span class="lbl">Renk teması</span>
+          <div class="swatches" id="theme-swatches"></div>
+        </div>
+        <div class="group obd">
+          <span class="lbl">OBD-II araç verisi (ELM327 Bluetooth adaptörü)</span>
+          <div class="seg">
+            <select id="obd-device" aria-label="Eşleşmiş Bluetooth cihazı" hidden></select>
+            <button id="obd-connect">Bağlan</button>
+            <span id="obd-status" class="obd-status">Bağlı değil</span>
+          </div>
+          <span id="obd-live" class="obd-live"></span>
+        </div>
+      </div>
     </section>
 
     <!-- ===== Sürüş simülasyonu kontrolleri ===== -->
@@ -116,7 +220,7 @@
             <button data-gear="P">P</button><button data-gear="R">R</button><button data-gear="N">N</button><button data-gear="D">D</button>
           </div>
         </div>
-        <div class="group">
+        <div class="group sim-only">
           <span class="lbl">Pedallar (basılı tutun)</span>
           <div class="seg">
             <button id="pedal-brake" class="pedal brake">Fren</button>
@@ -126,23 +230,28 @@
         <div class="group">
           <span class="lbl">Aydınlatma / sinyal</span>
           <div class="seg">
-            <button id="sig-left">◀</button><button id="sig-hazard">⚠</button><button id="sig-right">▶</button><button id="high-beam">Uzun far</button>
+            <button id="sig-left" aria-label="Sol sinyal">◀</button><button id="sig-hazard" aria-label="Dörtlü">⚠</button><button id="sig-right" aria-label="Sağ sinyal">▶</button><button id="high-beam">Uzun far</button>
           </div>
         </div>
         <div class="group">
           <span class="lbl">Diğer</span>
           <div class="seg">
-            <button id="drive-mode">Mod</button><button id="seatbelt">Kemer</button><button id="demo">Demo</button>
+            <button id="drive-mode">Mod</button><button id="seatbelt">Kemer</button><button id="demo" class="sim-only">Demo</button>
           </div>
         </div>
       </div>
-      <p class="keys">Klavye: <kbd>↑</kbd> gaz · <kbd>↓</kbd> fren · <kbd>P</kbd><kbd>R</kbd><kbd>N</kbd><kbd>D</kbd> vites · <kbd>←</kbd><kbd>→</kbd> sinyal · <kbd>H</kbd> dörtlü · <kbd>B</kbd> uzun far · <kbd>M</kbd> sürüş modu · <kbd>S</kbd> kemer · <kbd>Boşluk</kbd> oynat/duraklat · <kbd>,</kbd><kbd>.</kbd> önceki/sonraki parça</p>
+      <p class="keys">Klavye: <kbd>↑</kbd> gaz · <kbd>↓</kbd> fren · <kbd>P</kbd><kbd>R</kbd><kbd>N</kbd><kbd>D</kbd> vites · <kbd>←</kbd><kbd>→</kbd> sinyal · <kbd>H</kbd> dörtlü · <kbd>B</kbd> uzun far · <kbd>M</kbd> sürüş modu · <kbd>S</kbd> kemer · <kbd>Boşluk</kbd> oynat/duraklat · <kbd>,</kbd><kbd>.</kbd> önceki/sonraki</p>
     </section>
   </main>
 
+  <script src="js/native.js"></script>
   <script src="js/vehicle.js"></script>
+  <script src="js/themes.js"></script>
   <script src="js/cluster.js"></script>
   <script src="js/media.js"></script>
+  <script src="js/radio.js"></script>
+  <script src="js/bluetooth.js"></script>
+  <script src="js/obd.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

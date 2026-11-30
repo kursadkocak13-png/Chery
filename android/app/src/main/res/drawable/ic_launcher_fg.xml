@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Basit kadran ikonu: yay + ibre -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#2235B8FF" android:strokeWidth="6" android:strokeLineCap="round"
+        android:pathData="M37.7,70.3 A23,23 0 1,1 70.3,70.3" />
+    <path android:strokeColor="#35B8FF" android:strokeWidth="6" android:strokeLineCap="round"
+        android:pathData="M37.7,70.3 A23,23 0 0,1 54,31" />
+    <path android:fillColor="#FF6A3D"
+        android:pathData="M52,56 L66,40 L68,42 L56,58 Z" />
+    <path android:fillColor="#E8EEFC"
+        android:pathData="M54,54 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+</vector>

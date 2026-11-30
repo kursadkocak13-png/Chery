@@ -303,14 +303,15 @@
       const playing = !this.audio.paused;
       if (this.analyser && playing) this.analyser.getByteFrequencyData(this.freq);
       const t = performance.now() / 1000;
+      const accent = (window.Themes && Themes.current) ? Themes.current.color : '#35b8ff';
       for (let i = 0; i < bars; i++) {
         let v;
         if (this.analyser && playing) v = this.freq[Math.floor(i * this.freq.length / bars)] / 255;
         else v = 0.04 + 0.03 * Math.sin(t * 1.5 + i * 0.4);
         const bh = Math.max(3, v * h);
         const g = c.createLinearGradient(0, h, 0, h - bh);
-        g.addColorStop(0, 'rgba(53,184,255,0.15)');
-        g.addColorStop(1, 'rgba(53,184,255,0.7)');
+        g.addColorStop(0, accent + '26');
+        g.addColorStop(1, accent + 'b3');
         c.fillStyle = g;
         c.fillRect(i * (bw + gap), h - bh, bw, bh);
       }

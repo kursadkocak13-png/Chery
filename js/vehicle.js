@@ -36,6 +36,8 @@
       this.seatbelt = true;
       this.engineOn = true;
       this.demo = false;
+      this.external = false;   // true: hız/devir/sıcaklık OBD-II'den geliyor
+      this.obd = {};           // son OBD değerleri
       this._demoT = 0;
       this._blinkT = 0;
     }
@@ -64,6 +66,40 @@
       this.mode = keys[(keys.indexOf(this.mode) + 1) % keys.length];
     }
 
+    /** OBD-II'den gelen değeri uygular. */
+    applyObd(key, val) {
+      this.obd[key] = val;
+      if (key === 'speed') this.speed = val;
+      else if (key === 'rpm') this.rpm = val;
+      else if (key === 'coolant') this.coolant = val;
+      else if (key === 'fuel') this.fuel = val;
+      else if (key === 'ambient') this.outsideTemp = Math.round(val);
+    }
+
+    /** Gerçek veride vites numarası: devir/hız oranına en yakın vites. */
+    _inferGear() {
+      if (this.speed < 5 || this.rpm < 500) return;
+      const r = this.rpm / this.speed;
+      let best = 1, err = Infinity;
+      for (let g = 1; g < RATIOS.length; g++) {
+        const e = Math.abs(Math.log(r / RATIOS[g]));
+        if (e < err) { err = e; best = g; }
+      }
+      this.gearNum = best;
+      if (this.gear === 'P' || this.gear === 'N') this.gear = 'D';
+    }
+
+    _updateExternal(dt) {
+      this._inferGear();
+      const km = (this.speed / 3600) * dt;
+      this.odo += km;
+      this.trip += km;
+      // MAF varsa gerçek tüketim (benzin: 14.7 AFR, 745 g/L), yoksa devirden tahmin
+      const lph = this.obd.maf != null ? (this.obd.maf * 3600) / (14.7 * 745)
+        : 0.6 + (this.rpm / 1000) * 0.9 * 0.5;
+      this.tripFuel += (lph / 3600) * dt;
+    }
+
     toggleLeft()  { this.leftSignal = !this.leftSignal; if (this.leftSignal) this.rightSignal = false; }
     toggleRight() { this.rightSignal = !this.rightSignal; if (this.rightSignal) this.leftSignal = false; }
 
@@ -83,6 +119,7 @@
     update(dt) {
       dt = Math.min(dt, 0.1);
       this._blinkT += dt;
+      if (this.external) { this._updateExternal(dt); return; }
       if (this.demo) this._runDemo(dt);
 
       const m = this.modeInfo;

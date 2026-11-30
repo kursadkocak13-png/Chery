@@ -234,6 +234,12 @@
         ctx.fillStyle = 'rgba(201,211,234,0.7)';
         ctx.font = '500 20px system-ui, sans-serif';
         ctx.fillText(this.clip(np.artist || 'Bilinmeyen sanatçı', 200), x + 152, my + 82);
+        if (np.live) {
+          ctx.fillStyle = np.playing ? '#ff4d5e' : 'rgba(201,211,234,0.6)';
+          ctx.font = '700 18px system-ui, sans-serif';
+          ctx.fillText(np.playing ? '● CANLI RADYO' : 'RADYO', x + 44, my + 145);
+          ctx.textAlign = 'left';
+        } else {
         // İlerleme
         const pf = np.duration ? np.current / np.duration : 0;
         ctx.fillStyle = 'rgba(255,255,255,0.12)';
@@ -245,6 +251,7 @@
         ctx.fillText(fmtTime(np.current), x + 44, my + 156);
         ctx.textAlign = 'right';
         ctx.fillText((np.playing ? '▶ ' : '❚❚ ') + fmtTime(np.duration), x + w - 44, my + 156);
+        }
       } else {
         ctx.fillStyle = 'rgba(201,211,234,0.55)';
         ctx.font = '500 22px system-ui, sans-serif';
@@ -313,7 +320,10 @@
       ctx.fillText('READY', W - 140, 50);
       ctx.fillStyle = accent;
       ctx.fillText(v.mode + ' MODE', W - 250, 50);
-      if (v.demo) {
+      if (v.external) {
+        ctx.fillStyle = green;
+        ctx.fillText('OBD', W - 440, 50);
+      } else if (v.demo) {
         ctx.fillStyle = '#ffb020';
         ctx.fillText('DEMO', W - 440, 50);
       }

@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.kokpit.tiggo7'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.kokpit.tiggo7'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Kendi imza anahtarınız yoksa debug anahtarı ile imzalanır (kişisel kullanım için yeterli)
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main.assets.srcDirs += layout.buildDirectory.dir('generated/webassets').get().asFile
+    }
+}
+
+// Web arayüzü (depo kökündeki index.html, css/, js/) derleme sırasında APK'ya kopyalanır,
+// böylece tek bir kaynak kod hem tarayıcıda hem Android'de kullanılır.
+def copyWebAssets = tasks.register('copyWebAssets', Copy) {
+    from(rootProject.file('..')) {
+        include 'index.html', 'css/**', 'js/**'
+    }
+    into layout.buildDirectory.dir('generated/webassets/www')
+}
+tasks.named('preBuild') { dependsOn copyWebAssets }
