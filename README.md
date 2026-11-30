@@ -85,6 +85,17 @@ APK: GitHub → Actions → **Android APK** → `Seslendir-apk`, ya da `cd andro
 → `android/seslendir/build/outputs/apk/debug/seslendir-debug.apk`.
 Tarayıcıda: `seslendir/index.html` (Chrome, Edge, Safari; Türkçe ses tarayıcıya ve işletim sistemine bağlıdır).
 
+## Telefon teması ve duvar kağıtları
+
+**Duvar kağıtları** – `duvar-kagitlari/jpg/` (1440×3200, 20:9 telefonlar için; diğer ekranlarda telefon kırpar).
+3 tasarım (`kadran`, `gece-yolu`, `hiz`) × 6 renk (uygulamadaki temalarla aynı). Telefonda görseli açıp
+*Duvar kağıdı olarak ayarla* deyin. Yeniden üretmek için: `node duvar-kagitlari/generate.js`.
+
+**Kokpit Duvar Kağıdı** (hareketli, `android/duvar/`) – Ana ekranda kadran: ibre pil seviyesini gösterir
+(%15 altında kırmızı), ortada saat ve Türkçe tarih. Kilit açılınca ibre kontak açılır gibi sona gidip geri gelir.
+Yalnızca dakika veya pil değişince çizer, pili yormaz. 6 renk seçeneği vardır; Android 12 ve üzerinde
+sistem renkleri (Material You) seçilen renge uyar. APK: Actions → **Android APK** → `KokpitDuvarKagidi-apk`.
+
 ## Dosya yapısı
 
 ```
@@ -102,6 +113,8 @@ js/app.js             Ana döngü ve kontroller
 android/              Android uygulaması (WebView + Bluetooth OBD + medya izleyici)
 seslendir/            Seslendir web arayüzü (index.html, style.css, tts.js, app.js)
 android/seslendir/    Seslendir Android uygulaması (ses motoru, WAV kaydetme)
+android/duvar/        Kokpit hareketli duvar kağıdı
+duvar-kagitlari/      Duvar kağıdı görselleri ve üretici
 ```
 
 Android derlemesi, depo kökündeki web dosyalarını otomatik olarak APK'ya kopyalar.

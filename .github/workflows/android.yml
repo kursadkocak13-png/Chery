@@ -26,3 +26,7 @@ jobs:
         with:
           name: Seslendir-apk
           path: android/seslendir/build/outputs/apk/debug/seslendir-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KokpitDuvarKagidi-apk
+          path: android/duvar/build/outputs/apk/debug/duvar-debug.apk

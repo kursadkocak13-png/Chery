@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kokpit Duvar Kağıdı</string>
+    <string name="wallpaper_desc">Pil seviyesini gösteren kadran, saat ve tarih</string>
+    <string name="anim_label">Kilit açılınca gösterge animasyonu</string>
+    <string name="set_wallpaper">Duvar kağıdı olarak ayarla</string>
+</resources>
