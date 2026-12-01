@@ -32,6 +32,7 @@ public class Speaker implements TextToSpeech.OnInitListener {
     private JSONArray voiceJson = new JSONArray();
 
     // Ses dosyası dışa aktarma
+    private int[] exportGaps;
     private int exportGen;
     private int exportTotal;
     private int exportDone;
@@ -136,6 +137,7 @@ public class Speaker implements TextToSpeech.OnInitListener {
     }
 
     // ---------- Ses dosyası ----------
+    /** chunksJson: [{t: metin, gap: önündeki sessizlik (ms)}] */
     synchronized void export(String chunksJson, float rate, float pitch, String voice) {
         if (!ready) { exportState("error", "Ses motoru hazır değil"); return; }
         JSONArray chunks;
@@ -150,11 +152,15 @@ public class Speaker implements TextToSpeech.OnInitListener {
         exportTotal = chunks.length();
         exportDone = 0;
         exportFiles = new ArrayList<>();
+        exportGaps = new int[exportTotal];
         exporting = true;
         for (int i = 0; i < exportTotal; i++) {
             File f = new File(dir, "p" + i + ".wav");
             exportFiles.add(f);
-            int r = tts.synthesizeToFile(chunks.optString(i), new Bundle(), f, "x:" + exportGen + ":" + i);
+            JSONObject c = chunks.optJSONObject(i);
+            String text = c != null ? c.optString("t") : chunks.optString(i);
+            exportGaps[i] = c != null ? Math.max(0, Math.min(10000, c.optInt("gap", 300))) : 300;
+            int r = tts.synthesizeToFile(text, new Bundle(), f, "x:" + exportGen + ":" + i);
             if (r != TextToSpeech.SUCCESS) { failExport("Ses dosyası oluşturulamadı"); return; }
         }
     }
@@ -172,13 +178,14 @@ public class Speaker implements TextToSpeech.OnInitListener {
         if (exportDone < exportTotal) return;
         exporting = false;
         final List<File> parts = exportFiles;
+        final int[] gaps = exportGaps;
         new Thread(() -> {
             File out = new File(exportDir(), "seslendirme.wav");
             try {
-                WavMerger.merge(parts, out, 300);
+                WavMerger.merge(parts, out, gaps);
                 for (File p : parts) //noinspection ResultOfMethodCallIgnored
                     p.delete();
-                a.chooseExportTarget(out);
+                a.chooseExportTarget(out, "wav", "audio/wav");
             } catch (IOException e) {
                 exportState("error", "Ses dosyası birleştirilemedi (" + e.getMessage() + ")");
             }

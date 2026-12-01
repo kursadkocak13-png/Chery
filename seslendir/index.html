@@ -22,13 +22,23 @@
     <section class="card text-card">
       <div class="toolbar">
         <button id="btn-paste" class="ghost small" type="button">Yapıştır</button>
-        <label class="ghost small file-btn">Dosya aç (.txt)<input id="file-input" type="file" accept=".txt,text/plain" hidden></label>
+        <label class="ghost small file-btn">Belge aç<input id="file-input" type="file" accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
+        <button id="btn-url" class="ghost small" type="button">Web sayfası</button>
+        <button id="btn-pause" class="ghost small" type="button" title="İmlecin olduğu yere duraklama ekler">+ Duraklama</button>
         <button id="btn-save" class="ghost small" type="button">Kaydet</button>
         <button id="btn-clear" class="ghost small" type="button">Temizle</button>
         <span id="counter" class="counter">0 karakter</span>
       </div>
 
-      <textarea id="text" spellcheck="true" placeholder="Seslendirilecek metni buraya yazın veya yapıştırın…"></textarea>
+      <form id="url-form" class="url-form" novalidate hidden>
+        <input id="url-input" type="url" inputmode="url" placeholder="https://… haber, makale, blog adresi" autocomplete="off">
+        <button class="ghost small" type="submit">Metni getir</button>
+        <button id="url-cancel" class="link" type="button">Vazgeç</button>
+      </form>
+
+      <textarea id="text" spellcheck="true" placeholder="Seslendirilecek metni buraya yazın, yapıştırın ya da PDF, Word veya web sayfasından aktarın…
+
+Duraklama için metne [ara 1 sn] yazabilirsiniz."></textarea>
       <div id="reader" class="reader" hidden></div>
 
       <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
@@ -52,6 +62,41 @@
     </section>
 
     <aside class="card settings">
+      <h2>Ses motoru</h2>
+      <div class="seg" role="radiogroup" aria-label="Ses motoru">
+        <button type="button" role="radio" data-mode="device">Cihaz sesi<small>Ücretsiz · internetsiz</small></button>
+        <button type="button" role="radio" data-mode="cloud">Yapay zekâ sesi<small>Çok doğal · API anahtarı</small></button>
+      </div>
+
+      <div id="cloud-box" class="cloud-box" hidden>
+        <label class="field">
+          <span>Servis</span>
+          <select id="provider">
+            <option value="azure">Microsoft Azure</option>
+            <option value="google">Google Cloud</option>
+            <option value="elevenlabs">ElevenLabs</option>
+            <option value="openai">OpenAI</option>
+          </select>
+        </label>
+        <p id="provider-info" class="hint"></p>
+        <label class="field">
+          <span>API anahtarı</span>
+          <span class="key-row">
+            <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="Anahtarı yapıştırın">
+            <button id="btn-key-show" class="ghost small" type="button" aria-label="Anahtarı göster">Göster</button>
+          </span>
+        </label>
+        <label id="region-row" class="field">
+          <span>Bölge</span>
+          <input id="api-region" type="text" autocomplete="off" spellcheck="false" placeholder="ör. westeurope">
+        </label>
+        <div class="row">
+          <button id="btn-connect" class="ghost small" type="button">Bağlan ve sesleri yükle</button>
+          <span id="usage" class="hint inline"></span>
+        </div>
+        <p class="hint tiny">Anahtar yalnızca bu cihazda saklanır ve doğrudan seçtiğiniz servise gönderilir. Kullanım ücreti/kotası o servisteki hesabınızdan düşer; aynı cümleyi tekrar dinlemek yeniden ücret harcamaz.</p>
+      </div>
+
       <h2>Ses</h2>
       <label class="field">
         <span>Ses seçimi</span>
@@ -59,28 +104,43 @@
       </label>
       <label class="check"><input id="only-tr" type="checkbox" checked> Yalnızca Türkçe sesler</label>
       <p id="voice-warn" class="warn" hidden></p>
-      <div class="native-only">
+      <div class="native-only device-only">
         <button id="btn-tts-settings" class="ghost small" type="button">Ses motoru ayarları</button>
         <button id="btn-tts-install" class="ghost small" type="button">Türkçe ses paketi indir</button>
       </div>
+      <label id="style-row" class="field" hidden>
+        <span>Duygu / konuşma tarzı</span>
+        <select id="style"></select>
+      </label>
+      <label id="instr-row" class="field" hidden>
+        <span>Konuşma tarzı</span>
+        <input id="instr" type="text" placeholder="ör. sakin ve sıcak, haber spikeri gibi">
+      </label>
 
       <label class="field">
         <span>Hız <output id="rate-out">1.0×</output></span>
         <input id="rate" type="range" min="0.5" max="2" step="0.05" value="1">
       </label>
-      <label class="field">
+      <label class="field" id="pitch-field">
         <span>Ton <output id="pitch-out">1.0</output></span>
         <input id="pitch" type="range" min="0.5" max="2" step="0.05" value="1">
       </label>
+      <p id="pitch-note" class="hint tiny" hidden>Bu servis ton ayarını desteklemiyor.</p>
       <button id="btn-reset" class="link" type="button">Hız ve tonu sıfırla</button>
 
+      <h2>Telaffuz sözlüğü</h2>
+      <p class="hint tiny">Bir kelimenin nasıl okunacağını belirleyin. Örn. "TL" → "Türk lirası", "Ltd." → "limitet".</p>
+      <form id="dict-form" class="dict-form">
+        <input id="dict-from" type="text" placeholder="Yazılışı" autocomplete="off" required>
+        <input id="dict-to" type="text" placeholder="Okunuşu" autocomplete="off" required>
+        <button class="ghost small" type="submit" aria-label="Sözlüğe ekle">Ekle</button>
+      </form>
+      <ul id="dict-list" class="dict-list"></ul>
+
       <h2>Ses dosyası</h2>
-      <div class="native-only">
-        <p class="hint">Metnin tamamını WAV dosyası olarak kaydeder.</p>
-        <button id="btn-export" class="ghost" type="button">Ses dosyası olarak kaydet</button>
-        <p id="export-status" class="hint" role="status"></p>
-      </div>
-      <p class="hint web-only">Ses dosyası kaydetme yalnızca Android uygulamasında çalışır.</p>
+      <p id="export-hint" class="hint"></p>
+      <button id="btn-export" class="ghost" type="button">Ses dosyası olarak kaydet</button>
+      <p id="export-status" class="hint" role="status"></p>
     </aside>
   </main>
 
@@ -96,6 +156,8 @@
   </div>
 
   <script src="tts.js"></script>
+  <script src="cloud.js"></script>
+  <script src="importers.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

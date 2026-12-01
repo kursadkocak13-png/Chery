@@ -84,6 +84,66 @@
     return segs;
   }
 
+  // ---------- Duraklama işaretleri: "[ara 1,5 sn]" ----------
+  const PAUSE_RE = /\[\s*ara\s*(\d+(?:[.,]\d+)?)\s*(ms|sn|s|saniye)?\s*\]/gi;
+
+  /** Cümleler + duraklamalar: [{start, end}] veya [{start, end, pause: ms}] */
+  function buildSegments(text) {
+    const out = [];
+    let last = 0;
+    const add = (a, b) => splitSentences(text.slice(a, b)).forEach(s => out.push({ start: s.start + a, end: s.end + a }));
+    for (const m of text.matchAll(PAUSE_RE)) {
+      add(last, m.index);
+      const v = parseFloat(m[1].replace(',', '.'));
+      const ms = (m[2] || '').toLowerCase() === 'ms' ? v : v * 1000;
+      out.push({ start: m.index, end: m.index + m[0].length, pause: Math.max(100, Math.min(10000, Math.round(ms))) });
+      last = m.index + m[0].length;
+    }
+    add(last, text.length);
+    return out;
+  }
+
+  // ---------- Telaffuz sözlüğü ----------
+  /**
+   * entries: [{from, to}] → (metin) → {out, map(start, len) → {start, len} özgün metinde}
+   * Tam kelime, büyük/küçük harf duyarsız eşleşir. Motorun bildirdiği kelime konumları
+   * özgün metne geri çevrilebilsin diye karakter eşlemesi tutulur.
+   */
+  function makeDictionary(entries) {
+    const list = (entries || []).filter(e => e && e.from && e.from.trim() && typeof e.to === 'string');
+    if (!list.length) return t => ({ out: t, map: (s, l) => ({ start: s, len: l }) });
+    const esc = s => s.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    list.sort((a, b) => b.from.length - a.from.length);
+    const re = new RegExp('(?<![\\p{L}\\p{N}])(?:' + list.map(e => esc(e.from)).join('|') + ')(?![\\p{L}\\p{N}])', 'giu');
+    const lookup = new Map(list.map(e => [e.from.trim().toLocaleLowerCase('tr'), e.to]));
+    return text => {
+      let out = '';
+      const a = []; // out karakteri → özgün başlangıç
+      const b = []; // out karakteri → özgün bitiş
+      let pos = 0;
+      const copy = (s, e) => { for (let i = s; i < e; i++) { a.push(i); b.push(i + 1); } out += text.slice(s, e); };
+      for (const m of text.matchAll(re)) {
+        const to = lookup.get(m[0].toLocaleLowerCase('tr'));
+        if (to == null) continue;
+        copy(pos, m.index);
+        for (let i = 0; i < to.length; i++) { a.push(m.index); b.push(m.index + m[0].length); }
+        out += to;
+        pos = m.index + m[0].length;
+      }
+      if (pos === 0) return { out: text, map: (s, l) => ({ start: s, len: l }) };
+      copy(pos, text.length);
+      return {
+        out,
+        map(s, l) {
+          if (!a.length) return { start: 0, len: 0 };
+          const si = Math.max(0, Math.min(a.length - 1, s));
+          const ei = Math.max(si, Math.min(a.length - 1, s + Math.max(1, l) - 1));
+          return { start: a[si], len: b[ei] - a[si] };
+        },
+      };
+    };
+  }
+
   // ---------- Tarayıcı motoru ----------
   const WebEngine = {
     kind: 'web',
@@ -169,10 +229,13 @@
   });
 
   window.TTS = {
-    engine: isAndroid ? AndroidEngine : WebEngine,
+    engine: isAndroid ? AndroidEngine : WebEngine, // cihaz motoru
     isAndroid,
     on,
     callJson,
     splitSentences,
+    buildSegments,
+    makeDictionary,
+    PAUSE_RE,
   };
 })();

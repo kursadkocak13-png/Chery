@@ -69,17 +69,27 @@ Seçim hatırlanır; arayüz ve kadranın NORMAL mod rengi değişir.
 
 ## Seslendir – metni sese çevirme uygulaması
 
-Ayrı bir uygulama: `seslendir/` (web) ve `android/seslendir/` (APK). Cihazın kendi ses motorunu kullanır;
-ücretsizdir, Türkçe ses paketi yüklüyse internet gerekmez.
+Ayrı bir uygulama: `seslendir/` (web) ve `android/seslendir/` (APK). İki ses motoru vardır:
 
-- Metni yazın, yapıştırın ya da `.txt` dosyası açın (UTF-8 ve eski Windows Türkçe kodlaması)
-- Cümle cümle okur; okunan cümle ve (motor destekliyorsa) kelime vurgulanır
-- Oynat / duraklat / önceki-sonraki cümle; bir cümleye dokununca oradan okur
-- Ses seçimi, hız (0,5×–2×) ve ton ayarı; ayarlar ve taslak hatırlanır
-- Kayıtlı metinler (en fazla 50)
-- **Android:** metnin tamamını **WAV ses dosyası** olarak kaydetme; başka uygulamadan
-  *Paylaş → Seslendir* ve metin seçince çıkan menüden *Seslendir*
-- Türkçe ses yoksa: uygulamada **Türkçe ses paketi indir** (genelde Google Konuşma Hizmetleri)
+- **Yapay zekâ sesi (varsayılan, çok doğal):** Microsoft Azure, Google Cloud, ElevenLabs veya OpenAI.
+  Kendi API anahtarınızla çalışır; anahtar yalnızca cihazda saklanır, kullanım o servisteki hesabınızdan düşer.
+  Türkçe için önerilen: **Azure** (Emel, Ahmet; ücretsiz katmanda aylık kota) ya da **Google Chirp3-HD** sesleri.
+  En doğal ses otomatik seçilir; robotik "Standard" sesler sona iner ve işaretlenir.
+  Azure'da duygu/tarz (destekleyen seslerde), OpenAI'de yazıyla tarif edilen konuşma tarzı.
+  Aynı cümleyi tekrar dinlemek yeni istek göndermez (kota harcamaz); sıradaki cümleler önceden hazırlanır.
+- **Cihaz sesi:** telefonun/tarayıcının kendi motoru; ücretsiz ve internetsiz ama daha robotik.
+
+Özellikler:
+
+- Metni yazın, yapıştırın ya da **PDF, Word (.docx), .txt** açın; **web sayfası** adresinden metni alın
+  (web sayfası Android uygulamasında çalışır; tarayıcılar başka sitelerin okunmasını engeller)
+- **Duraklama:** metne `[ara 1,5 sn]` yazın veya *+ Duraklama* düğmesini kullanın
+- **Telaffuz sözlüğü:** "TL" → "Türk lirası" gibi okunuş kuralları (tüm motorlarda)
+- Cümle cümle okur; okunan cümle ve kelime vurgulanır; bir cümleye dokununca oradan okur
+- Ses seçimi, hız ve ton; ayarlar, anahtarlar ve taslak hatırlanır; kayıtlı metinler (en fazla 50)
+- **Ses dosyası:** yapay zekâ sesiyle **MP3** (tarayıcıda ve Android'de), cihaz sesiyle **WAV** (Android)
+- **Android:** *Paylaş → Seslendir* ve metin seçince çıkan menüden *Seslendir*
+- Cihazda Türkçe ses yoksa: **Türkçe ses paketi indir** (genelde Google Konuşma Hizmetleri)
 
 APK: GitHub → Actions → **Android APK** → `Seslendir-apk`, ya da `cd android && ./gradlew :seslendir:assembleDebug`
 → `android/seslendir/build/outputs/apk/debug/seslendir-debug.apk`.
@@ -111,8 +121,8 @@ js/themes.js          Renk temaları
 js/native.js          Android ↔ web köprüsü
 js/app.js             Ana döngü ve kontroller
 android/              Android uygulaması (WebView + Bluetooth OBD + medya izleyici)
-seslendir/            Seslendir web arayüzü (index.html, style.css, tts.js, app.js)
-android/seslendir/    Seslendir Android uygulaması (ses motoru, WAV kaydetme)
+seslendir/            Seslendir web arayüzü (index.html, style.css, tts.js, cloud.js, importers.js, app.js; vendor/pdfjs)
+android/seslendir/    Seslendir Android uygulaması (ses motoru, HTTP köprüsü, WAV/MP3 kaydetme)
 android/duvar/        Kokpit hareketli duvar kağıdı
 duvar-kagitlari/      Duvar kağıdı görselleri ve üretici
 ```

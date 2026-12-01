@@ -20,7 +20,8 @@ final class WavMerger {
         long dataLength;
     }
 
-    static void merge(List<File> files, File out, int gapMs) throws IOException {
+    /** gapsMs[i]: i. parçadan önce eklenecek sessizlik (ilk parça için yok sayılır) */
+    static void merge(List<File> files, File out, int[] gapsMs) throws IOException {
         Part[] parts = new Part[files.size()];
         byte[] fmt = null;
         long total = 0;
@@ -34,8 +35,11 @@ final class WavMerger {
 
         int sampleRate = le32(fmt, 4);
         int blockAlign = le16(fmt, 12);
-        long gap = (long) sampleRate * gapMs / 1000 * blockAlign;
-        total += gap * (parts.length - 1);
+        long[] gaps = new long[parts.length];
+        for (int i = 1; i < parts.length; i++) {
+            gaps[i] = (long) sampleRate * gapsMs[i] / 1000 * blockAlign;
+            total += gaps[i];
+        }
         if (total > 0xFFFFFFFFL - 64) throw new IOException("ses dosyası çok büyük");
 
         try (OutputStream os = new BufferedOutputStream(new FileOutputStream(out), 1 << 16)) {
@@ -48,10 +52,10 @@ final class WavMerger {
             writeLe32(os, total);
 
             byte[] buf = new byte[1 << 16];
-            byte[] silence = new byte[(int) Math.min(gap, buf.length)];
+            byte[] silence = new byte[buf.length];
             for (int i = 0; i < parts.length; i++) {
                 if (i > 0) {
-                    long left = gap;
+                    long left = gaps[i];
                     while (left > 0) { int n = (int) Math.min(left, silence.length); os.write(silence, 0, n); left -= n; }
                 }
                 try (RandomAccessFile r = new RandomAccessFile(files.get(i), "r")) {

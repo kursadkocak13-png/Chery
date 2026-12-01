@@ -52,6 +52,8 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
+        // Yapay zekâ sesleri, cümleler arka arkaya gelirken dokunma beklemeden çalınabilmeli
+        s.setMediaPlaybackRequiresUserGesture(false);
         web.addJavascriptInterface(new WebBridge(this), "Android");
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient() {
@@ -61,9 +63,12 @@ public class MainActivity extends Activity {
                 fileCallback = callback;
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("text/plain");
+                i.setType("*/*");
+                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                        "text/plain", "application/pdf",
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
                 try {
-                    startActivityForResult(Intent.createChooser(i, "Metin dosyası seç"), REQ_FILE);
+                    startActivityForResult(Intent.createChooser(i, "Belge seç (TXT, PDF, Word)"), REQ_FILE);
                 } catch (ActivityNotFoundException e) {
                     fileCallback = null;
                     return false;
@@ -129,13 +134,13 @@ public class MainActivity extends Activity {
     }
 
     // ---------- Ses dosyasını kaydet ----------
-    void chooseExportTarget(File file) {
+    void chooseExportTarget(File file, String ext, String mime) {
         runOnUiThread(() -> {
             pendingExport = file;
-            String name = "seslendirme-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(new Date()) + ".wav";
+            String name = "seslendirme-" + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.ROOT).format(new Date()) + "." + ext;
             Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
-            i.setType("audio/wav");
+            i.setType(mime);
             i.putExtra(Intent.EXTRA_TITLE, name);
             try {
                 startActivityForResult(i, REQ_EXPORT);
