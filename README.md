@@ -106,6 +106,26 @@ Tarayıcıda: `seslendir/index.html` (Chrome, Edge, Safari; Türkçe ses tarayı
 Yalnızca dakika veya pil değişince çizer, pili yormaz. 6 renk seçeneği vardır; Android 12 ve üzerinde
 sistem renkleri (Material You) seçilen renge uyar. APK: Actions → **Android APK** → `KokpitDuvarKagidi-apk`.
 
+## Liman Şehri – açık dünya oyunu (Android)
+
+Özgün, low-poly 3D bir açık dünya sürüş ve kovalamaca oyunu: `sehir/` (oyun) ve `android/sehir/` (APK).
+Telefonda tam ekran ve yatay çalışır; tarayıcıda da oynanır (`sehir/index.html`).
+
+- 9×9 bloklu şehir: gökdelenler, parklar, sokak lambaları; gece-gündüz döngüsü (gece pencereler yanar)
+- Yürüme, koşma, yumruk; her araca binme (sürücülü araçları da), 5 araç tipi, arcade sürüş, el freniyle drift
+- Trafik ve yayalar; çarpışma, hasar, duman ve patlama
+- **Aranma seviyesi (1–5 yıldız):** polis kovalamacası, 3 yıldızdan sonra helikopter; gözden kaybolunca
+  yıldızlar söner. Polis dibindeyken durursan yakalanırsın; canın biterse hastanede uyanırsın
+- **Boyahane (B):** aracı tamir eder, boyar ve polisin izini siler
+- **Görevler:** Kemal (teslimat), Selin (sokak yarışı), Dayı (polisi atlat / araç çal) – her seferinde zorlaşır;
+  taksideyken korna ile **taksicilik**; GPS rotalı mini harita, toplanabilir para ve sağlık
+- Dokunmatik joystick ve düğmeler (Gaz, Fren, El freni, Korna, Bin/İn, Vur, Koş); klavye + fare
+- Grafik kalitesi (Düşük/Yüksek), ses açma/kapama; ilerleme cihazda kaydedilir
+- Sesler Web Audio ile üretilir (motor, siren, çarpma, korna); Android'de çarpmada titreşim
+
+APK: GitHub → Actions → **Android APK** → `LimanSehri-apk`, ya da `cd android && ./gradlew :sehir:assembleDebug`
+→ `android/sehir/build/outputs/apk/debug/sehir-debug.apk`.
+
 ## Dosya yapısı
 
 ```
@@ -123,6 +143,8 @@ js/app.js             Ana döngü ve kontroller
 android/              Android uygulaması (WebView + Bluetooth OBD + medya izleyici)
 seslendir/            Seslendir web arayüzü (index.html, style.css, tts.js, cloud.js, importers.js, app.js; vendor/pdfjs)
 android/seslendir/    Seslendir Android uygulaması (ses motoru, HTTP köprüsü, WAV/MP3 kaydetme)
+sehir/                Liman Şehri oyunu (index.html, style.css, js/: core, world, entities, ai, hud, game; vendor/three.min.js)
+android/sehir/        Liman Şehri Android uygulaması (tam ekran, yatay WebView)
 android/duvar/        Kokpit hareketli duvar kağıdı
 duvar-kagitlari/      Duvar kağıdı görselleri ve üretici
 ```

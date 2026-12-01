@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    paths: ['index.html', 'css/**', 'js/**', 'seslendir/**', 'android/**', '.github/workflows/android.yml']
+    paths: ['index.html', 'css/**', 'js/**', 'seslendir/**', 'sehir/**', 'android/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 jobs:
@@ -30,3 +30,7 @@ jobs:
         with:
           name: KokpitDuvarKagidi-apk
           path: android/duvar/build/outputs/apk/debug/duvar-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LimanSehri-apk
+          path: android/sehir/build/outputs/apk/debug/sehir-debug.apk

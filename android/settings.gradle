@@ -16,3 +16,4 @@ rootProject.name = "KokpitUygulamalari"
 include ':app'
 include ':seslendir'
 include ':duvar'
+include ':sehir'
