@@ -126,6 +126,25 @@ Telefonda tam ekran ve yatay çalışır; tarayıcıda da oynanır (`sehir/index
 APK: GitHub → Actions → **Android APK** → `LimanSehri-apk`, ya da `cd android && ./gradlew :sehir:assembleDebug`
 → `android/sehir/build/outputs/apk/debug/sehir-debug.apk`.
 
+## Borsa Asistanı – BIST hisseleri için strateji testi ve işlem günlüğü
+
+`borsa/` (web) ve `android/borsa/` (APK). Eğitim amaçlıdır, yatırım tavsiyesi değildir.
+
+- **Analiz:** hisse kodu (ör. THYAO) → Yahoo Finance'ten günlük veri (Android uygulamasında; tarayıcıda CSV içe aktarın:
+  TradingView ve Investing.com biçimleri desteklenir). Mum grafiği (EMA20/50/200, alım-satım işaretleri),
+  bugünkü durum (Kurulum / Pozisyonda / Takipte / Trend / Uzak dur), kurulumda giriş-stop-hedef-lot planı.
+- **Strateji – trendde geri çekilme:** fiyat EMA200 üstünde ve yükselirken EMA20'ye geri çekilir, yükselen mumla
+  dönünce ertesi açılışta alınır; stop son dibin altı (1–2,5 ATR); yarısı 2R'de satılır, stop başa başa çekilir,
+  kalanı kapanış EMA20 altına inince satılır. Tüm parametreler ayarlanabilir.
+- **Geriye dönük test:** işlem başına sabit risk (%1), komisyon dahil; kazanma oranı, ortalama R, kâr faktörü,
+  en büyük düşüş, al-tut karşılaştırması, sermaye eğrisi, işlem listesi ve sonucun yorumu. Geleceği görmeden
+  (ertesi gün açılışta giriş) hesaplanır.
+- **Tarama:** izleme listesindeki (varsayılan BIST 30) hisselerde bugünkü kurulumlar ve 5 yıllık test sonucu.
+- **Hesapla:** sermaye, risk %, giriş ve stop → lot, pozisyon tutarı, 1R/2R/3R hedefler.
+- **Günlük:** işlemleri kaydet, kapat; kazanma oranı, ortalama R, açık risk; CSV olarak dışa aktar.
+
+APK: GitHub → Actions → **Android APK** → `BorsaAsistani-apk`, ya da `cd android && ./gradlew :borsa:assembleDebug`.
+
 ## Dosya yapısı
 
 ```
@@ -145,6 +164,8 @@ seslendir/            Seslendir web arayüzü (index.html, style.css, tts.js, cl
 android/seslendir/    Seslendir Android uygulaması (ses motoru, HTTP köprüsü, WAV/MP3 kaydetme)
 sehir/                Liman Şehri oyunu (index.html, style.css, js/: core, world, entities, ai, hud, game; vendor/three.min.js)
 android/sehir/        Liman Şehri Android uygulaması (tam ekran, yatay WebView)
+borsa/                Borsa Asistanı (index.html, style.css, js/: data, strategy, chart, app)
+android/borsa/        Borsa Asistanı Android uygulaması (Yahoo Finance köprüsü, CSV aç/kaydet)
 android/duvar/        Kokpit hareketli duvar kağıdı
 duvar-kagitlari/      Duvar kağıdı görselleri ve üretici
 ```

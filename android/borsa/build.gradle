@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.kokpit.borsa'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.kokpit.borsa'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main.assets.srcDirs += layout.buildDirectory.dir('generated/webassets').get().asFile
+    }
+}
+
+// Uygulama (depo kökündeki borsa/ klasörü) derleme sırasında APK'ya kopyalanır.
+def copyWebAssets = tasks.register('copyWebAssets', Copy) {
+    from(rootProject.file('../borsa')) {
+        include '*.html', '*.css', 'js/**'
+    }
+    into layout.buildDirectory.dir('generated/webassets/www')
+}
+tasks.named('preBuild') { dependsOn copyWebAssets }
