@@ -145,6 +145,28 @@ APK: GitHub → Actions → **Android APK** → `LimanSehri-apk`, ya da `cd andr
 
 APK: GitHub → Actions → **Android APK** → `BorsaAsistani-apk`, ya da `cd android && ./gradlew :borsa:assembleDebug`.
 
+## İçerik Koçu – Instagram ve YouTube için yapay zekâ koçu
+
+`koc/` (web) ve `android/koc/` (APK). Yapay zekâ: Claude (`claude-opus-5-5`), resmi Anthropic SDK'si
+(`@anthropic-ai/sdk`, tarayıcı için `koc/js/vendor/anthropic-kit.js` olarak paketlendi). Kullanıcının kendi
+API anahtarıyla doğrudan cihazdan çalışır; anahtar yalnızca cihazda saklanır, yedeklere girmez.
+
+- **Koç:** profilini, paylaşım planını ve performans kayıtlarını bilen sohbet (akışlı yanıt)
+- **Video kontrolü:** cihazda ücretsiz teknik kontrol (9:16 / 16:9, çözünürlük, süre, bit hızı, karanlık/siyah açılış,
+  ses seviyesi, baştaki sessizlik) + yapay zekâ değerlendirmesi (videodan 7 kare: kanca puanı, daha güçlü kanca
+  önerileri, önem sıralı sorunlar ve düzeltmeleri, kapak karesi)
+- **Yazı:** YouTube başlıkları (puanlı, karakter sayılı), açıklama, etiketler, kapak yazısı; Instagram açıklamaları
+  (en fazla 5 hashtag), sabitlenecek yorum
+- **Plan:** yapay zekâ ile 7/14 günlük içerik planı (kanca, çekim planı, saat); hatırlatıcı bildirimleri;
+  **Paylaş** → videoyla birlikte Instagram veya YouTube'un paylaşım ekranı açılır, açıklama panoya kopyalanır
+- **Veriler:** paylaşım sonuçları (izlenme, kaydetme, paylaşma, izlenme oranı, takipçi) ve yapay zekâ analizi
+
+Tam otomatik yayınlama yoktur: Instagram (Graph API: işletme hesabı + Meta uygulama incelemesi) ve YouTube
+(Data API: Google OAuth uygulaması) kendi geliştirici hesabı ve onayı gerektirir. Uygulama paylaşım ekranını
+hazırlar, son dokunuşu kullanıcı yapar.
+
+APK: GitHub → Actions → **Android APK** → `IcerikKocu-apk`, ya da `cd android && ./gradlew :koc:assembleDebug`.
+
 ## Dosya yapısı
 
 ```
@@ -166,6 +188,8 @@ sehir/                Liman Şehri oyunu (index.html, style.css, js/: core, worl
 android/sehir/        Liman Şehri Android uygulaması (tam ekran, yatay WebView)
 borsa/                Borsa Asistanı (index.html, style.css, js/: data, strategy, chart, app)
 android/borsa/        Borsa Asistanı Android uygulaması (Yahoo Finance köprüsü, CSV aç/kaydet)
+koc/                  İçerik Koçu (index.html, style.css, js/: store, ai, video, app; vendor/anthropic-kit.js)
+android/koc/          İçerik Koçu Android uygulaması (app.local yerel sunucu, video seçme/paylaşma, hatırlatıcılar)
 android/duvar/        Kokpit hareketli duvar kağıdı
 duvar-kagitlari/      Duvar kağıdı görselleri ve üretici
 ```
