@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<title>Uzak Göz – İzle</title>
+<style>
+  :root { --bg:#0b0f17; --card:#151b27; --ink:#e8eefc; --muted:#94a3b8; --line:rgba(255,255,255,.1); --accent:#22c55e; --bad:#f87171; --warn:#fbbf24; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  .login { max-width: 420px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 18px 24px; }
+  .login h1 { font-size: 24px; margin: 10px 0 4px; display: flex; gap: 10px; align-items: center; }
+  .login h1 span { width: 36px; height: 36px; border-radius: 10px; background: var(--accent); display: grid; place-items: center; color: #052e16; font-size: 20px; }
+  .muted { color: var(--muted); font-size: 14px; line-height: 1.45; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 5px; }
+  input[type=text], input[type=password] { width: 100%; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-size: 18px; letter-spacing: .04em; }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .check { display: flex; gap: 8px; align-items: center; margin: 12px 0; font-size: 14px; color: var(--muted); }
+  .primary { width: 100%; padding: 14px; border: 0; border-radius: 12px; background: var(--accent); color: #052e16; font-weight: 800; font-size: 17px; cursor: pointer; }
+  .primary:disabled { opacity: .5; }
+  .status { min-height: 1.4em; margin: 12px 0; font-size: 14px; color: var(--muted); }
+  .status.err { color: var(--bad); }
+  .note { font-size: 12.5px; color: var(--muted); margin-top: 22px; line-height: 1.5; }
+
+  .stage { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; }
+  .view { flex: 1; position: relative; overflow: hidden; display: grid; place-items: center; }
+  video { width: 100%; height: 100%; object-fit: contain; transition: transform .2s; background: #000; }
+  .top {
+    position: absolute; left: 0; right: 0; top: 0; padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+    display: flex; gap: 10px; align-items: center; font-size: 13.5px; background: linear-gradient(rgba(0,0,0,.65), transparent); pointer-events: none;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); flex: none; }
+  .dot.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot.off { background: var(--bad); }
+  .top .grow { flex: 1; }
+  .meter { width: 70px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.2); overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .1s; }
+  .meter.loud i { background: var(--bad); }
+  .msg {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; padding: 14px 18px;
+    background: rgba(0,0,0,.6); border-radius: 14px; max-width: 86%; font-size: 15px;
+  }
+  .alarm { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 6px var(--bad); animation: blink .6s infinite; }
+  @keyframes blink { 50% { box-shadow: inset 0 0 0 6px transparent; } }
+  .bar {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+    background: #0b0f17; border-top: 1px solid var(--line);
+  }
+  .bar button, .bar select {
+    border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 12px; font-size: 14px; cursor: pointer; min-width: 44px;
+  }
+  .bar button.on { background: var(--accent); color: #052e16; border-color: var(--accent); font-weight: 700; }
+  .bar .danger { color: var(--bad); }
+  .alarm-set { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .alarm-set input { width: 90px; accent-color: var(--accent); }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .stage { flex-direction: row; }
+    .bar { flex-direction: column; flex-wrap: nowrap; overflow-y: auto; border-top: 0; border-left: 1px solid var(--line); padding: 8px; }
+  }
+</style>
+</head>
+<body>
+  <!-- Giriş -->
+  <form id="login" class="login">
+    <h1><span>👁</span> Uzak Göz</h1>
+    <p class="muted">Kamera telefonunda gösterilen kimlik numarasını ve belirlediğiniz şifreyi girin.</p>
+    <label for="id">Kamera ID</label>
+    <input id="id" type="text" inputmode="numeric" autocomplete="username" placeholder="123 456 789" required>
+    <label for="pw">Şifre</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <label class="check"><input id="remember" type="checkbox" checked> Bu cihazda hatırla</label>
+    <button id="go" class="primary" type="submit">İzle</button>
+    <p id="lstatus" class="status" role="status"></p>
+    <p class="note">Görüntü ve ses iki cihaz arasında doğrudan, şifreli akar. Bağlantıyı kurmak için kısa şifreli mesajlar ücretsiz bir mesaj servisinden (ntfy.sh) geçer; şifreniz hiçbir yere gönderilmez. Bazı kurumsal / misafir ağlar doğrudan bağlantıyı engelleyebilir.</p>
+  </form>
+
+  <!-- İzleme -->
+  <div id="stage" class="stage" hidden>
+    <div class="view" id="view">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="top">
+        <span id="dot" class="dot"></span>
+        <span id="state">Bağlanıyor…</span>
+        <span class="grow"></span>
+        <span id="battery"></span>
+        <span class="meter" id="meter" title="Ses seviyesi"><i></i></span>
+      </div>
+      <div id="msg" class="msg">Bağlanıyor…</div>
+      <div id="alarm" class="alarm" hidden></div>
+    </div>
+    <div class="bar">
+      <button id="b-sound" type="button">🔇 Ses kapalı</button>
+      <button id="b-switch" type="button" title="Ön / arka kamera">🔄 Kamera</button>
+      <select id="b-quality" aria-label="Görüntü kalitesi">
+        <option value="480">Düşük (480p)</option>
+        <option value="720" selected>Orta (720p)</option>
+        <option value="1080">Yüksek (1080p)</option>
+      </select>
+      <button id="b-rotate" type="button" title="Döndür">⟳ Döndür</button>
+      <button id="b-shot" type="button" title="Fotoğraf">📷</button>
+      <button id="b-full" type="button" title="Tam ekran">⛶</button>
+      <span class="alarm-set"><button id="b-alarm" type="button">🔔 Ses alarmı</button><input id="alarm-th" type="range" min="5" max="60" value="25" aria-label="Alarm hassasiyeti"></span>
+      <button id="b-exit" class="danger" type="button">Çık</button>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+  // ---------- Ayarlar ----------
+  // Buluşma servisi: varsayılan ntfy.sh; kendi sunucusunu kullanan ?ntfy=https://... ile verebilir
+  const NTFY = (new URLSearchParams(location.search).get('ntfy') || 'https://ntfy.sh').replace(/\/+$/, '');
+  const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+  const $ = id => document.getElementById(id);
+  const te = new TextEncoder(), td = new TextDecoder();
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem('uzg.' + k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem('uzg.' + k, JSON.stringify(v)); } catch (e) { /* yok say */ } },
+    del(k) { try { localStorage.removeItem('uzg.' + k); } catch (e) { /* yok say */ } },
+  };
+
+  // ---------- Kripto (Java tarafı: Crypto.java ile aynı) ----------
+  const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const normId = s => String(s || '').replace(/[^0-9]/g, '');
+  async function topicOf(id) {
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode('uzak-goz:kanal:' + normId(id))));
+    return 'uzg' + Array.from(h.slice(0, 10), x => x.toString(16).padStart(2, '0')).join('');
+  }
+  async function deriveRaw(id, pw) {
+    const base = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('uzak-goz:anahtar:' + normId(id)), iterations: 150000 }, base, 256));
+  }
+  const importAes = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  async function encrypt(key, text) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(text)));
+    const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+    return b64(out);
+  }
+  async function decrypt(key, s) {
+    try { const all = unb64(s); return td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12))); }
+    catch (e) { return null; }
+  }
+  async function pack(str) {
+    const cs = new Blob([te.encode(str)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return b64(new Uint8Array(await new Response(cs).arrayBuffer()));
+  }
+  async function unpack(s) {
+    try {
+      const ds = new Blob([unb64(s)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return td.decode(await new Response(ds).arrayBuffer());
+    } catch (e) { return null; }
+  }
+  window.__uzg = { topicOf, deriveRaw, importAes, encrypt, decrypt, pack, unpack };
+
+  // ---------- Buluşma kanalı (ntfy) ----------
+  function subscribe(topic) {
+    const ctrl = new AbortController();
+    const waiters = [];
+    let openRes, openRej;
+    const opened = new Promise((res, rej) => { openRes = res; openRej = rej; });
+    (async () => {
+      try {
+        const r = await fetch(`${NTFY}/${topic}/json`, { signal: ctrl.signal, cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const rd = r.body.getReader();
+        let buf = '';
+        for (;;) {
+          const { value, done } = await rd.read();
+          if (done) break;
+          buf += td.decode(value, { stream: true });
+          let i;
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+            if (!line) continue;
+            let ev; try { ev = JSON.parse(line); } catch (e) { continue; }
+            if (ev.event === 'open') openRes();
+            if (ev.event !== 'message') continue;
+            let body = ev.message || '';
+            if (ev.attachment && !body.startsWith('{')) { try { body = await (await fetch(ev.attachment.url)).text(); } catch (e) { continue; } }
+            let env; try { env = JSON.parse(body); } catch (e) { continue; }
+            waiters.slice().forEach(w => { if (w.test(env)) { waiters.splice(waiters.indexOf(w), 1); w.res(env); } });
+          }
+        }
+        throw new Error('kanal kapandı');
+      } catch (e) {
+        openRej(e);
+        waiters.splice(0).forEach(w => w.rej(e));
+      }
+    })();
+    return {
+      opened,
+      waitFor(test, ms) {
+        return new Promise((res, rej) => {
+          const w = { test, res, rej };
+          waiters.push(w);
+          setTimeout(() => { const i = waiters.indexOf(w); if (i >= 0) { waiters.splice(i, 1); rej(new Error('zaman aşımı')); } }, ms);
+        });
+      },
+      close() { ctrl.abort(); },
+    };
+  }
+  async function publish(topic, obj) {
+    const r = await fetch(`${NTFY}/${topic}`, { method: 'POST', body: JSON.stringify(obj) });
+    if (!r.ok) throw new Error(r.status === 429 ? 'Mesaj servisi çok fazla istek nedeniyle bekletiyor. Biraz sonra tekrar deneyin.' : 'Mesaj gönderilemedi (HTTP ' + r.status + ')');
+  }
+  function waitIce(pc, ms) {
+    if (pc.iceGatheringState === 'complete') return Promise.resolve();
+    return new Promise(res => {
+      const t = setTimeout(res, ms);
+      pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+    });
+  }
+
+  // ---------- Bağlantı ----------
+  let cred = null;      // {id, key, topic}
+  let pc = null, dc = null, sub = null;
+  let wanted = false;   // kullanıcı izlemek istiyor (koparsa yeniden bağlan)
+  let retry = 0, retryT = 0, dropT = 0;
+  const video = $('video');
+
+  function setState(text, kind) {
+    $('state').textContent = text;
+    $('dot').className = 'dot' + (kind ? ' ' + kind : '');
+  }
+  function showMsg(text) { $('msg').textContent = text || ''; $('msg').hidden = !text; }
+
+  async function connect() {
+    cleanup();
+    if (!wanted) return;
+    setState('Bağlanıyor…'); showMsg('Kameraya bağlanılıyor…');
+    const sid = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, '0')).join('');
+    try {
+      sub = subscribe(cred.topic);
+      await Promise.race([sub.opened, new Promise((_, rej) => setTimeout(() => rej(new Error('Mesaj servisine bağlanılamadı. İnternet bağlantınızı kontrol edin.')), 12000))]);
+      pc = new RTCPeerConnection({ iceServers: ICE });
+      pc.addTransceiver('video', { direction: 'recvonly' });
+      pc.addTransceiver('audio', { direction: 'recvonly' });
+      dc = pc.createDataChannel('ctl');
+      dc.onopen = () => { send({ cmd: 'info' }); };
+      dc.onmessage = e => onCtl(e.data);
+      pc.ontrack = e => { if (e.streams[0]) { video.srcObject = e.streams[0]; setupMeter(e.streams[0]); } else if (!video.srcObject) { video.srcObject = new MediaStream([e.track]); } else video.srcObject.addTrack(e.track); };
+      pc.onconnectionstatechange = onConn;
+      await pc.setLocalDescription(await pc.createOffer());
+      await waitIce(pc, 4000);
+      const payload = JSON.stringify({ ts: Date.now(), sdp: await pack(pc.localDescription.sdp) });
+      const answerP = sub.waitFor(env => env && env.v === 1 && env.s === sid && (env.k === 'answer' || env.k === 'err'), 25000);
+      await publish(cred.topic, { v: 1, k: 'offer', s: sid, d: await encrypt(cred.key, payload) });
+      let env;
+      try { env = await answerP; }
+      catch (e) { throw new Error('Kamera yanıt vermedi. ID veya şifre yanlış olabilir ya da kamera kapalı / internete bağlı değil.'); }
+      const plain = await decrypt(cred.key, env.d);
+      if (!plain) throw new Error('Yanıt çözülemedi (şifre uyuşmuyor).');
+      const p = JSON.parse(plain);
+      if (env.k === 'err') { const er = new Error(p.msg || 'Kamera bağlantıyı reddetti.'); er.fatal = /meşgul|kapalı/.test(p.msg || ''); throw er; }
+      const sdp = await unpack(p.sdp);
+      await pc.setRemoteDescription({ type: 'answer', sdp });
+      sub.close(); sub = null;
+      setState('Bağlantı kuruluyor…');
+      dropT = setTimeout(() => { if (pc && pc.connectionState !== 'connected') fail(new Error('Doğrudan bağlantı kurulamadı. Ağlardan biri buna izin vermiyor olabilir (ör. kurumsal Wi-Fi).')); }, 20000);
+    } catch (e) {
+      fail(e);
+    }
+  }
+  function onConn() {
+    if (!pc) return;
+    const s = pc.connectionState;
+    if (s === 'connected') {
+      clearTimeout(dropT); retry = 0;
+      setState('Canlı', 'on'); showMsg('');
+    } else if (s === 'disconnected') {
+      setState('Bağlantı zayıf…');
+      clearTimeout(dropT);
+      dropT = setTimeout(() => { if (pc && pc.connectionState !== 'connected') fail(new Error('Bağlantı koptu.')); }, 8000);
+    } else if (s === 'failed') fail(new Error('Bağlantı koptu.'));
+  }
+  function fail(e) {
+    cleanup();
+    setState('Bağlı değil', 'off');
+    if (!wanted) return;
+    if (e.fatal) { showMsg(e.message); return; }
+    retry++;
+    const wait = Math.min(30, 3 * retry);
+    showMsg(`${e.message}\n${wait} sn sonra yeniden denenecek…`);
+    $('msg').style.whiteSpace = 'pre-line';
+    retryT = setTimeout(connect, wait * 1000);
+  }
+  function cleanup() {
+    clearTimeout(retryT); clearTimeout(dropT);
+    if (sub) { sub.close(); sub = null; }
+    if (dc) { try { dc.close(); } catch (e) { /* */ } dc = null; }
+    if (pc) { try { pc.close(); } catch (e) { /* */ } pc = null; }
+  }
+  function send(o) { if (dc && dc.readyState === 'open') dc.send(JSON.stringify(o)); }
+  function onCtl(data) {
+    let m; try { m = JSON.parse(data); } catch (e) { return; }
+    if (m.type === 'info') {
+      const bat = m.battery != null ? `${m.charging ? '⚡' : '🔋'} %${m.battery}` : '';
+      $('battery').textContent = bat;
+      if (m.quality) $('b-quality').value = String(m.quality);
+      if (m.facing) $('b-switch').textContent = '🔄 ' + (m.facing === 'front' ? 'Ön kamera' : 'Arka kamera');
+    } else if (m.type === 'error') showToast(m.msg);
+  }
+  let toastT = 0;
+  function showToast(t) { showMsg(t); clearTimeout(toastT); toastT = setTimeout(() => { if (pc && pc.connectionState === 'connected') showMsg(''); }, 3000); }
+
+  // ---------- Ses seviyesi ve alarm ----------
+  let actx = null, analyser = null, meterRaf = 0, loudSince = 0, smooth = 0, lastAlarm = -Infinity, alarmOn = !!store.get('alarm');
+  function setupMeter(stream) {
+    if (!stream.getAudioTracks().length) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const src = actx.createMediaStreamSource(stream);
+      analyser = actx.createAnalyser(); analyser.fftSize = 1024;
+      src.connect(analyser);
+      cancelAnimationFrame(meterRaf);
+      const data = new Float32Array(analyser.fftSize);
+      const tick = () => {
+        meterRaf = requestAnimationFrame(tick);
+        if (!analyser) return;
+        analyser.getFloatTimeDomainData(data);
+        let s = 0; for (let i = 0; i < data.length; i++) s += data[i] * data[i];
+        const lvl = Math.min(100, Math.sqrt(s / data.length) * 300); // 0-100
+        window.__lvlMax = Math.max(window.__lvlMax || 0, lvl);
+        $('meter').firstChild.style.width = lvl + '%';
+        // Yavaş sönen tepe: aralıklı yüksek sesler (kesik ağlama, havlama) arada sıfırlanmasın
+        const now = performance.now();
+        const dt = Math.min(0.1, (now - (tick.last || now)) / 1000); tick.last = now;
+        smooth = Math.max(lvl, smooth - dt * 15);
+        const th = +$('alarm-th').value;
+        const loud = smooth > th;
+        $('meter').classList.toggle('loud', loud);
+        if (alarmOn && loud) { if (!loudSince) loudSince = now; if (now - loudSince > 1200 && now - lastAlarm > 10000) alarm(); }
+        else loudSince = 0;
+      };
+      tick();
+    } catch (e) { /* ses ölçülemiyor */ }
+  }
+  function alarm() {
+    lastAlarm = performance.now();
+    $('alarm').hidden = false; setTimeout(() => { $('alarm').hidden = true; }, 4000);
+    try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) { /* */ }
+    if (window.Android && window.Android.alarm) window.Android.alarm();
+    if (actx && actx.state === 'running') {
+      [0, 0.25, 0.5].forEach(t => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; g.gain.value = 0.25; o.connect(g); g.connect(actx.destination); o.start(actx.currentTime + t); o.stop(actx.currentTime + t + 0.15); });
+    }
+    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification('Uzak Göz: ses algılandı');
+  }
+
+  // ---------- Kontroller ----------
+  $('b-sound').addEventListener('click', () => {
+    video.muted = !video.muted;
+    if (!video.muted) video.play().catch(() => {});
+    if (actx && actx.state !== 'running') actx.resume();
+    $('b-sound').textContent = video.muted ? '🔇 Ses kapalı' : '🔊 Ses açık';
+    $('b-sound').classList.toggle('on', !video.muted);
+  });
+  $('b-switch').addEventListener('click', () => send({ cmd: 'switch' }));
+  $('b-quality').addEventListener('change', () => send({ cmd: 'quality', h: +$('b-quality').value }));
+  let rot = store.get('rot') || 0;
+  function applyRot() {
+    const v = $('view');
+    const side = rot % 180 !== 0;
+    video.style.transform = `rotate(${rot}deg)`;
+    video.style.width = side ? v.clientHeight + 'px' : '100%';
+    video.style.height = side ? v.clientWidth + 'px' : '100%';
+  }
+  $('b-rotate').addEventListener('click', () => { rot = (rot + 90) % 360; store.set('rot', rot); applyRot(); });
+  addEventListener('resize', applyRot);
+  $('b-full').addEventListener('click', () => {
+    const el = document.documentElement;
+    if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  });
+  $('b-shot').addEventListener('click', () => {
+    if (!video.videoWidth) return;
+    const c = document.createElement('canvas');
+    const side = rot % 180 !== 0;
+    c.width = side ? video.videoHeight : video.videoWidth; c.height = side ? video.videoWidth : video.videoHeight;
+    const x = c.getContext('2d');
+    x.translate(c.width / 2, c.height / 2); x.rotate(rot * Math.PI / 180);
+    x.drawImage(video, -video.videoWidth / 2, -video.videoHeight / 2);
+    const name = 'uzak-goz-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.jpg';
+    const data = c.toDataURL('image/jpeg', 0.9);
+    if (window.Android && window.Android.saveImage) window.Android.saveImage(name, data.split(',')[1]);
+    else { const a = document.createElement('a'); a.href = data; a.download = name; a.click(); }
+  });
+  function setAlarmBtn() { $('b-alarm').classList.toggle('on', alarmOn); }
+  $('b-alarm').addEventListener('click', () => {
+    alarmOn = !alarmOn; store.set('alarm', alarmOn); setAlarmBtn();
+    if (actx && actx.state !== 'running') actx.resume();
+    if (alarmOn && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  });
+  $('alarm-th').value = store.get('th') || 25;
+  $('alarm-th').addEventListener('change', () => store.set('th', +$('alarm-th').value));
+  setAlarmBtn();
+  $('b-exit').addEventListener('click', () => {
+    wanted = false; cleanup(); video.srcObject = null;
+    $('stage').hidden = true; $('login').hidden = false;
+    setLStatus('');
+  });
+
+  // ---------- Giriş ----------
+  function setLStatus(t, err) { $('lstatus').textContent = t || ''; $('lstatus').className = 'status' + (err ? ' err' : ''); }
+  const saved = store.get('cred');
+  if (saved) { $('id').value = saved.id.replace(/(\d{3})(?=\d)/g, '$1 '); $('pw').placeholder = '•••••••• (kayıtlı)'; $('pw').required = false; }
+  $('id').addEventListener('input', () => {
+    const d = normId($('id').value).slice(0, 9);
+    $('id').value = d.replace(/(\d{3})(?=\d)/g, '$1 ');
+  });
+  $('login').addEventListener('submit', async e => {
+    e.preventDefault();
+    const id = normId($('id').value);
+    const pw = $('pw').value;
+    if (id.length !== 9) { setLStatus('Kamera ID 9 haneli olmalı.', true); return; }
+    if (!window.RTCPeerConnection || !window.crypto || !crypto.subtle || !window.CompressionStream) { setLStatus('Bu tarayıcı desteklenmiyor. Güncel Chrome, Edge, Firefox veya Safari kullanın.', true); return; }
+    $('go').disabled = true;
+    setLStatus('Hazırlanıyor…');
+    try {
+      let raw;
+      if (!pw && saved && saved.id === id) raw = unb64(saved.k);
+      else { if (pw.length < 8) throw new Error('Şifre en az 8 karakter.'); raw = await deriveRaw(id, pw); }
+      if ($('remember').checked) store.set('cred', { id, k: b64(raw) }); else store.del('cred');
+      cred = { id, key: await importAes(raw), topic: await topicOf(id) };
+      $('pw').value = '';
+      $('login').hidden = true; $('stage').hidden = false;
+      wanted = true; retry = 0;
+      applyRot();
+      connect();
+    } catch (err) {
+      setLStatus(err.message, true);
+    } finally { $('go').disabled = false; }
+  });
+  // URL'de ?id= ile gelinirse doldur
+  const qid = new URLSearchParams(location.search).get('id');
+  if (qid) $('id').value = normId(qid).replace(/(\d{3})(?=\d)/g, '$1 ');
+  window.__native = window.__native || { emit(ev, d) { if (ev === 'toast') showToast(d); } };
+  window.__uzgState = () => ({ pc: pc && pc.connectionState, wanted, retry });
+})();
+</script>
+</body>
+</html>

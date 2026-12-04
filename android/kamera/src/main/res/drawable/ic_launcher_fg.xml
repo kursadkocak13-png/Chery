@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Göz ve yeşil "canlı" noktası -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#E8EEFC"
+        android:pathData="M28,54 C36,40 46,34 54,34 C62,34 72,40 80,54 C72,68 62,74 54,74 C46,74 36,68 28,54 Z" />
+    <path android:fillColor="#0B0F17" android:pathData="M54,43 a11,11 0 1,0 0.1,0 Z" />
+    <path android:fillColor="#22C55E" android:pathData="M54,49 a5,5 0 1,0 0.1,0 Z" />
+</vector>

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uzak Göz</title>
+<style>
+  :root { --bg:#0b0f17; --card:#151b27; --ink:#e8eefc; --muted:#94a3b8; --line:rgba(255,255,255,.1); --accent:#22c55e; --bad:#f87171; --warn:#fbbf24; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  main { max-width: 520px; margin: 0 auto; padding: 18px 16px 28px; }
+  h1 { font-size: 22px; margin: 4px 0 2px; display: flex; gap: 10px; align-items: center; }
+  h1 span { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); display: grid; place-items: center; color: #052e16; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  .muted { color: var(--muted); font-size: 14px; line-height: 1.45; margin: 4px 0; }
+  .small { font-size: 12.5px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 12px 0; }
+  .modes { display: grid; gap: 12px; margin-top: 18px; }
+  .mode { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; cursor: pointer; }
+  .mode b { font-size: 18px; display: block; margin-bottom: 4px; }
+  .mode:hover { border-color: var(--accent); }
+  .id { font-size: 34px; font-weight: 800; letter-spacing: .06em; font-variant-numeric: tabular-nums; margin: 4px 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .btn { border: 1px solid var(--line); background: transparent; border-radius: 12px; padding: 9px 13px; cursor: pointer; }
+  .primary { width: 100%; border: 0; border-radius: 14px; padding: 16px; font-size: 18px; font-weight: 800; background: var(--accent); color: #052e16; cursor: pointer; }
+  .primary.stop { background: var(--bad); color: #3b0606; }
+  .primary:disabled { opacity: .5; }
+  input[type=password], input[type=text], select { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  .opt { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .opt:first-of-type { border-top: 0; }
+  .opt select { width: auto; padding: 8px 10px; }
+  .switch { width: 48px; height: 28px; accent-color: var(--accent); }
+  .status { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.on { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  .dot.warn { background: var(--warn); }
+  .warnbox { border-color: var(--warn); }
+  .err { color: var(--bad); font-size: 14px; }
+  .ok { color: var(--accent); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #1f2937; padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+  .toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span>👁</span> Uzak Göz</h1>
+  <p class="muted">Bu telefonu ekranı kapalıyken çalışan bir kameraya dönüştürün ya da başka bir kamerayı izleyin.</p>
+
+  <!-- Mod seçimi -->
+  <section id="home">
+    <div class="modes">
+      <button class="mode" id="m-cam" type="button"><b>📹 Bu telefonu kamera yap</b><span class="muted">Ekran kapalıyken görüntü ve ses yayınlar. ID ve şifreyi bilen izleyebilir.</span></button>
+      <a class="mode" href="izle.html" style="color:inherit;text-decoration:none;display:block"><b>👀 Kamerayı izle</b><span class="muted">Kamera telefonunun ID'si ve şifresiyle her yerden bağlanın.</span></a>
+    </div>
+  </section>
+
+  <!-- Kamera kurulumu -->
+  <section id="cam" hidden>
+    <div class="card">
+      <h2>Kamera ID</h2>
+      <div class="id" id="id">— — —</div>
+      <div class="row">
+        <button class="btn" id="b-share" type="button">ID'yi paylaş</button>
+        <button class="btn" id="b-newid" type="button">Yeni ID al</button>
+      </div>
+    </div>
+
+    <div class="card" id="pw-card">
+      <h2>Şifre</h2>
+      <p id="pw-ok" class="ok" hidden>✓ Şifre ayarlı</p>
+      <form id="pw-form">
+        <label for="pw1">Şifre (en az 8 karakter)</label>
+        <input id="pw1" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="pw2">Şifre (tekrar)</label>
+        <input id="pw2" type="password" autocomplete="new-password" minlength="8" required>
+        <div class="row"><button class="btn" type="submit" id="pw-save">Şifreyi kaydet</button><span id="pw-msg" class="muted small"></span></div>
+      </form>
+      <button class="btn" id="pw-change" type="button" hidden>Şifreyi değiştir</button>
+      <p class="muted small">Şifre telefondan hiç çıkmaz: yalnızca bağlantı mesajlarını şifrelemekte kullanılır. Tahmin edilmesi zor bir şifre seçin; ID'yi ve şifreyi bilen herkes izleyebilir.</p>
+    </div>
+
+    <div class="card">
+      <h2>Ayarlar</h2>
+      <div class="opt"><span>Mikrofon (ses)</span><input id="o-audio" class="switch" type="checkbox"></div>
+      <div class="opt"><span>Kamera</span><select id="o-facing"><option value="back">Arka kamera</option><option value="front">Ön kamera</option></select></div>
+      <div class="opt"><span>Görüntü kalitesi</span><select id="o-quality"><option value="480">Düşük (mobil veri)</option><option value="720">Orta</option><option value="1080">Yüksek (Wi-Fi)</option></select></div>
+      <details>
+        <summary>Gelişmiş</summary>
+        <label for="o-turn">TURN sunucusu (isteğe bağlı – bazı ağlarda bağlantı kurulamazsa)</label>
+        <input id="o-turn" type="text" placeholder="turn:sunucu.ornek.com:3478" spellcheck="false">
+        <label for="o-turnu">TURN kullanıcı adı</label><input id="o-turnu" type="text" spellcheck="false">
+        <label for="o-turnp">TURN şifresi</label><input id="o-turnp" type="password">
+        <label for="o-ntfy">Buluşma servisi adresi</label>
+        <input id="o-ntfy" type="text" spellcheck="false">
+        <p class="muted small">Varsayılan: https://ntfy.sh (ücretsiz, herkese açık). Kendi ntfy sunucunuzu kullanırsanız izleme sayfasında da aynısı olmalı.</p>
+      </details>
+    </div>
+
+    <div class="card warnbox" id="bat" hidden>
+      <h2>⚠ Pil kısıtlaması</h2>
+      <p class="muted">Telefon, ekran kapalıyken uygulamayı uyutabilir. Kesintisiz çalışması için pil kısıtlamasını kaldırın.</p>
+      <button class="btn" id="b-bat" type="button">Kısıtlamayı kaldır</button>
+    </div>
+
+    <div class="card">
+      <div class="status"><span class="dot" id="dot"></span><span id="st">Kapalı</span></div>
+      <p id="st-err" class="err" hidden></p>
+      <p id="st-bad" class="muted small" hidden></p>
+      <div class="row"><button class="primary" id="b-run" type="button">Kamerayı başlat</button></div>
+      <p class="muted small">Başlattıktan sonra ekranı kapatabilirsiniz. Telefonu şarja takılı ve sabit bir yerde bırakın. Kamera yalnızca biri izlerken çalışır; bildirim çubuğunda her zaman "Uzak Göz açık" uyarısı görünür.</p>
+    </div>
+    <p class="muted small">Başkalarını bilgileri dışında kaydetmek yasa dışı olabilir. Uygulamayı yalnızca kendi evinizde, kendi çocuğunuzu, evcil hayvanınızı veya mülkünüzü izlemek için ve gerekli kişilerin bilgisiyle kullanın.</p>
+    <button class="btn" id="b-home" type="button">← Geri</button>
+  </section>
+</main>
+<div id="toast" class="toast" role="status"></div>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const A = window.Android;
+  const ls = { get(k) { try { return localStorage.getItem('uzg.' + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('uzg.' + k, v); } catch (e) { /* */ } } };
+  const listeners = {};
+  window.__native = { emit(ev, d) { (listeners[ev] || []).forEach(f => f(d)); } };
+  const on = (ev, f) => { (listeners[ev] = listeners[ev] || []).push(f); };
+  let toastT = 0;
+  function toast(t) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 3500); }
+  on('toast', toast);
+  on('error', t => { $('st-err').textContent = t; $('st-err').hidden = false; });
+
+  if (!A) {
+    // Tarayıcıda açıldıysa yalnızca izleme kullanılabilir
+    $('m-cam').querySelector('span').textContent = 'Kamera modu yalnızca Android uygulamasında çalışır.';
+    $('m-cam').disabled = true;
+  }
+  function show(sec) { $('home').hidden = sec !== 'home'; $('cam').hidden = sec !== 'cam'; ls.set('sec', sec); if (sec === 'cam') render(); }
+  $('m-cam').addEventListener('click', () => show('cam'));
+  $('b-home').addEventListener('click', () => show('home'));
+
+  let S = {};
+  let editingPw = false;
+  function render() {
+    if (!A) return;
+    S = JSON.parse(A.state());
+    $('id').textContent = S.id.replace(/(\d{3})(?=\d)/g, '$1 ');
+    $('pw-ok').hidden = !S.hasKey;
+    $('pw-form').hidden = S.hasKey && !editingPw;
+    $('pw-change').hidden = !S.hasKey || editingPw;
+    if (document.activeElement !== $('o-audio')) $('o-audio').checked = S.audio;
+    $('o-facing').value = S.facing;
+    $('o-quality').value = String(S.quality);
+    if (document.activeElement !== $('o-ntfy')) $('o-ntfy').value = S.ntfy;
+    if (document.activeElement !== $('o-turn')) $('o-turn').value = S.turnUrl;
+    if (document.activeElement !== $('o-turnu')) $('o-turnu').value = S.turnUser;
+    $('bat').hidden = S.batteryFree;
+    const dot = $('dot');
+    if (!S.running) { dot.className = 'dot'; $('st').textContent = 'Kapalı'; }
+    else if (!S.online) { dot.className = 'dot warn'; $('st').textContent = 'Açık – internete bağlanıyor…'; }
+    else if (S.viewers > 0) { dot.className = 'dot on'; $('st').textContent = `Canlı – ${S.viewers} kişi izliyor`; }
+    else { dot.className = 'dot on'; $('st').textContent = 'Hazır – izleyici bekleniyor'; }
+    $('b-run').textContent = S.running ? 'Kamerayı durdur' : 'Kamerayı başlat';
+    $('b-run').className = 'primary' + (S.running ? ' stop' : '');
+    $('b-run').disabled = !S.hasKey;
+    $('st-err').hidden = !S.error; if (S.error) $('st-err').textContent = S.error;
+    $('st-bad').hidden = !S.bad; $('st-bad').textContent = `Yanlış şifreyle ${S.bad} bağlanma denemesi oldu (reddedildi).`;
+  }
+  setInterval(() => { if (!$('cam').hidden) render(); }, 1500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('cam').hidden) render(); });
+
+  $('pw-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const a = $('pw1').value, b = $('pw2').value;
+    if (a.length < 8) { $('pw-msg').textContent = 'En az 8 karakter olmalı.'; return; }
+    if (a !== b) { $('pw-msg').textContent = 'Şifreler aynı değil.'; return; }
+    $('pw-save').disabled = true; $('pw-msg').textContent = 'Kaydediliyor…';
+    A.setPassword(a);
+  });
+  on('keyReady', () => {
+    $('pw1').value = $('pw2').value = ''; $('pw-save').disabled = false; $('pw-msg').textContent = '';
+    editingPw = false; render(); toast('Şifre kaydedildi');
+  });
+  $('pw-change').addEventListener('click', () => { editingPw = true; render(); $('pw1').focus(); });
+  $('b-share').addEventListener('click', () => A.shareId());
+  $('b-newid').addEventListener('click', () => {
+    if (!confirm('Yeni ID alınsın mı? Eski ID artık çalışmaz ve şifreyi yeniden girmeniz gerekir.')) return;
+    A.newId(); editingPw = true; render();
+  });
+  $('o-audio').addEventListener('change', () => A.setOption('audio', String($('o-audio').checked)));
+  $('o-facing').addEventListener('change', () => A.setOption('facing', $('o-facing').value));
+  $('o-quality').addEventListener('change', () => A.setOption('quality', $('o-quality').value));
+  $('o-ntfy').addEventListener('change', () => A.setOption('ntfy', $('o-ntfy').value.trim()));
+  $('o-turn').addEventListener('change', () => A.setOption('turnUrl', $('o-turn').value));
+  $('o-turnu').addEventListener('change', () => A.setOption('turnUser', $('o-turnu').value));
+  $('o-turnp').addEventListener('change', () => A.setOption('turnPass', $('o-turnp').value));
+  $('b-bat').addEventListener('click', () => A.batteryExemption());
+  $('b-run').addEventListener('click', () => {
+    $('st-err').hidden = true;
+    if (S.running) A.stop(); else A.start();
+    setTimeout(render, 700);
+  });
+  show(A && ls.get('sec') === 'cam' ? 'cam' : 'home');
+})();
+</script>
+</body>
+</html>

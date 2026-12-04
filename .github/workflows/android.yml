@@ -42,3 +42,7 @@ jobs:
         with:
           name: IcerikKocu-apk
           path: android/koc/build/outputs/apk/debug/koc-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UzakGoz-apk
+          path: android/kamera/build/outputs/apk/debug/kamera-debug.apk

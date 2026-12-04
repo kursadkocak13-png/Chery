@@ -167,6 +167,24 @@ hazırlar, son dokunuşu kullanıcı yapar.
 
 APK: GitHub → Actions → **Android APK** → `IcerikKocu-apk`, ya da `cd android && ./gradlew :koc:assembleDebug`.
 
+## Uzak Göz – ekranı kapalı telefonla uzaktan kamera
+
+`android/kamera/` (APK). Bir telefon ekranı kapalıyken kamera + mikrofon yayınlar; başka bir telefondan
+(aynı uygulamada "Kamerayı izle") ya da bilgisayardan (`android/kamera/src/main/assets/www/izle.html`) **kamera ID'si
+ve şifreyle** internet üzerinden izlenir.
+
+- Görüntü ve ses **WebRTC** ile iki cihaz arasında doğrudan ve şifreli (DTLS-SRTP) akar; sunucu yok.
+- Bağlantı kurmak için iki kısa mesaj ücretsiz **ntfy.sh** servisinden geçer. Kanal adı ID'den, mesaj anahtarı
+  şifreden türetilir (PBKDF2-HMAC-SHA256, 150.000 tur → AES-256-GCM); şifre cihazdan çıkmaz, servis içeriği göremez.
+  Yanlış şifreli istekler kamerada çözülemez ve yanıtlanmaz.
+- Kamera telefonu: ön plan hizmeti (kamera + mikrofon türü), uyanık kalma kilidi; kamera ve mikrofon yalnızca biri
+  izlerken açılır. Bildirimde "Uzak Göz açık" uyarısı ve Durdur düğmesi. En fazla 3 izleyici.
+- İzleyici: canlı görüntü, ses, ses seviyesi göstergesi, **ses alarmı** (titreşim + bip), ön/arka kamera,
+  kalite (480p/720p/1080p), döndürme, tam ekran, fotoğraf; kopunca otomatik yeniden bağlanır.
+- Doğrudan bağlantıya izin vermeyen bazı ağlar için ayarlardan kendi TURN sunucunuzu girebilirsiniz.
+
+APK: GitHub → Actions → **Android APK** → `UzakGoz-apk`, ya da `cd android && ./gradlew :kamera:assembleDebug`.
+
 ## Dosya yapısı
 
 ```
@@ -190,6 +208,7 @@ borsa/                Borsa Asistanı (index.html, style.css, js/: data, strateg
 android/borsa/        Borsa Asistanı Android uygulaması (Yahoo Finance köprüsü, CSV aç/kaydet)
 koc/                  İçerik Koçu (index.html, style.css, js/: store, ai, video, app; vendor/anthropic-kit.js)
 android/koc/          İçerik Koçu Android uygulaması (app.local yerel sunucu, video seçme/paylaşma, hatırlatıcılar)
+android/kamera/       Uzak Göz (CameraService: WebRTC, Signal: ntfy buluşma, Crypto; assets/www: kurulum ve izle.html)
 android/duvar/        Kokpit hareketli duvar kağıdı
 duvar-kagitlari/      Duvar kağıdı görselleri ve üretici
 ```
