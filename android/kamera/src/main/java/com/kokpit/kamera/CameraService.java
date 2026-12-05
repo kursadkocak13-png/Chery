@@ -12,6 +12,13 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.location.Address;
+import android.location.Geocoder;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Bundle;
+import android.os.Looper;
 import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
 import android.os.Build;
@@ -107,6 +114,7 @@ public class CameraService extends Service implements Signal.Listener {
             if (Build.VERSION.SDK_INT >= 30) {
                 int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
                 if (micAllowed()) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+                if (locationAllowed()) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
                 startForeground(NOTIF_ID, notification(), type);
             } else {
                 startForeground(NOTIF_ID, notification());
@@ -139,6 +147,10 @@ public class CameraService extends Service implements Signal.Listener {
         return START_STICKY;
     }
 
+    private boolean locationAllowed() {
+        return prefs.getBoolean("location", false) && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
     private boolean micAllowed() {
         return prefs.getBoolean("audio", true) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
@@ -155,6 +167,7 @@ public class CameraService extends Service implements Signal.Listener {
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, CameraService.class).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE);
         String id = prefs.getString("id", "");
         String text = viewerCount > 0 ? viewerCount + " kişi izliyor" : (signalOnline ? "Hazır, izleyici bekleniyor" : "İnternete bağlanıyor…");
+        if (locationAllowed()) text += " · konum paylaşılıyor";
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle("Uzak Göz açık · ID " + MainActivity.formatId(id))
@@ -328,7 +341,122 @@ public class CameraService extends Service implements Signal.Listener {
         int n = 0;
         for (Peer p : peers.values()) if (p.connected) n++;
         viewerCount = n;
+        // konum yalnızca biri izlerken alınır (pil ve gizlilik)
+        if (n > 0) startLocation(); else stopLocation();
         updateNotification();
+    }
+
+    // ---------- Canlı konum ----------
+    private LocationManager lm;
+    private LocationListener locListener;
+    private Location lastLoc;
+    private String lastAddress;
+    private Location lastGeocoded;
+    private long lastGeocodeAt;
+
+    private String locationState() {
+        if (!prefs.getBoolean("location", false)) return "off";
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return "perm";
+        LocationManager m = getSystemService(LocationManager.class);
+        boolean enabled = m != null && (Build.VERSION.SDK_INT >= 28 ? m.isLocationEnabled()
+                : m.isProviderEnabled(LocationManager.GPS_PROVIDER) || m.isProviderEnabled(LocationManager.NETWORK_PROVIDER));
+        if (!enabled) return "gps-off";
+        return "on";
+    }
+
+    @android.annotation.SuppressLint("MissingPermission") // locationAllowed() izni kontrol eder
+    private void startLocation() {
+        if (locListener != null || !locationAllowed()) return;
+        lm = getSystemService(LocationManager.class);
+        if (lm == null) return;
+        // Android 8-10'da bu arayüzün varsayılan metotları yok: hepsini açıkça yaz
+        locListener = new LocationListener() {
+            @Override public void onLocationChanged(Location loc) { rtc.execute(() -> onLocation(loc)); }
+            @Override public void onProviderEnabled(String p) { }
+            @Override public void onProviderDisabled(String p) { rtc.execute(CameraService.this::broadcastInfo); }
+            @SuppressWarnings("deprecation") @Override public void onStatusChanged(String p, int st, Bundle b) { }
+        };
+        boolean any = false;
+        for (String prov : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
+            try {
+                if (!lm.isProviderEnabled(prov)) continue;
+                lm.requestLocationUpdates(prov, 5000, 3f, locListener, Looper.getMainLooper());
+                Location k = lm.getLastKnownLocation(prov);
+                if (k != null && (lastLoc == null || k.getTime() > lastLoc.getTime())) lastLoc = k;
+                any = true;
+            } catch (Exception ignored) { }
+        }
+        if (!any) { stopLocation(); return; }
+        if (lastLoc != null) { Location l = lastLoc; rtc.execute(() -> onLocation(l)); }
+    }
+
+    private void stopLocation() {
+        if (lm != null && locListener != null) { try { lm.removeUpdates(locListener); } catch (Exception ignored) { } }
+        locListener = null;
+    }
+
+    private void onLocation(Location loc) {
+        // ağ konumu, daha yeni ve daha isabetli bir GPS konumunu ezmesin
+        if (lastLoc != null && loc != lastLoc && loc.getTime() - lastLoc.getTime() < 10000
+                && LocationManager.NETWORK_PROVIDER.equals(loc.getProvider()) && LocationManager.GPS_PROVIDER.equals(lastLoc.getProvider())
+                && lastLoc.getAccuracy() < loc.getAccuracy()) return;
+        lastLoc = loc;
+        broadcastLocation();
+        maybeGeocode(loc);
+    }
+
+    /** Adres (sokak, ilçe, il): telefonun konum servisi üzerinden, en fazla dakikada bir */
+    @SuppressWarnings("deprecation")
+    private void maybeGeocode(Location loc) {
+        if (!Geocoder.isPresent()) return;
+        long now = System.currentTimeMillis();
+        if (lastGeocoded != null && loc.distanceTo(lastGeocoded) < 40 && now - lastGeocodeAt < 300000) return;
+        if (now - lastGeocodeAt < 30000) return;
+        lastGeocodeAt = now;
+        lastGeocoded = loc;
+        Geocoder g = new Geocoder(this, new java.util.Locale("tr", "TR"));
+        if (Build.VERSION.SDK_INT >= 33) {
+            g.getFromLocation(loc.getLatitude(), loc.getLongitude(), 1, list -> rtc.execute(() -> onAddress(list)));
+        } else {
+            new Thread(() -> {
+                try { List<Address> list = g.getFromLocation(loc.getLatitude(), loc.getLongitude(), 1); rtc.execute(() -> onAddress(list)); }
+                catch (Exception ignored) { }
+            }, "adres").start();
+        }
+    }
+
+    private void onAddress(List<Address> list) {
+        if (list == null || list.isEmpty()) return;
+        Address a = list.get(0);
+        if (a.getMaxAddressLineIndex() >= 0) lastAddress = a.getAddressLine(0);
+        else {
+            StringBuilder b = new StringBuilder();
+            for (String x : new String[]{a.getThoroughfare(), a.getSubLocality(), a.getLocality(), a.getAdminArea()}) {
+                if (x != null && !x.isEmpty()) { if (b.length() > 0) b.append(", "); b.append(x); }
+            }
+            lastAddress = b.toString();
+        }
+        broadcastLocation();
+    }
+
+    private String locationJson() {
+        Location l = lastLoc;
+        if (l == null) return null;
+        try {
+            JSONObject o = new JSONObject().put("type", "loc").put("lat", l.getLatitude()).put("lon", l.getLongitude())
+                    .put("acc", Math.round(l.getAccuracy())).put("t", l.getTime()).put("src", l.getProvider());
+            if (l.hasSpeed()) o.put("speed", l.getSpeed());
+            if (l.hasBearing()) o.put("bearing", Math.round(l.getBearing()));
+            if (l.hasAltitude()) o.put("alt", Math.round(l.getAltitude()));
+            if (lastAddress != null) o.put("address", lastAddress);
+            return o.toString();
+        } catch (Exception e) { return null; }
+    }
+
+    private void broadcastLocation() {
+        String j = locationJson();
+        if (j == null) return;
+        for (Peer p : peers.values()) sendCtl(p, j);
     }
 
     // ---------- Kontrol kanalı (izleyiciden komutlar) ----------
@@ -355,6 +483,11 @@ public class CameraService extends Service implements Signal.Listener {
                     broadcastInfo();
                     break;
                 }
+                case "loc": {
+                    String j = locationJson();
+                    if (j != null) sendCtl(p, j);
+                    break;
+                }
                 default:
                     sendCtl(p, info());
             }
@@ -369,7 +502,7 @@ public class CameraService extends Service implements Signal.Listener {
         try {
             Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             JSONObject o = new JSONObject().put("type", "info").put("facing", facing).put("quality", quality)
-                    .put("model", Build.MODEL).put("viewers", viewerCount).put("audio", audioTrack != null);
+                    .put("model", Build.MODEL).put("viewers", viewerCount).put("audio", audioTrack != null).put("loc", locationState());
             if (b != null) {
                 int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
                 int st = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
@@ -419,7 +552,13 @@ public class CameraService extends Service implements Signal.Listener {
                 dc = channel;
                 channel.registerObserver(new DataChannel.Observer() {
                     @Override public void onBufferedAmountChange(long l) { }
-                    @Override public void onStateChange() { if (channel.state() == DataChannel.State.OPEN) rtc.execute(() -> sendCtl(Peer.this, info())); }
+                    @Override public void onStateChange() {
+                        if (channel.state() == DataChannel.State.OPEN) rtc.execute(() -> {
+                            sendCtl(Peer.this, info());
+                            String j = locationJson();
+                            if (j != null) sendCtl(Peer.this, j);
+                        });
+                    }
                     @Override public void onMessage(DataChannel.Buffer buf) {
                         byte[] b = new byte[buf.data.remaining()];
                         buf.data.get(b);
@@ -460,6 +599,7 @@ public class CameraService extends Service implements Signal.Listener {
                 if (p.pc != null) p.pc.dispose();
             }
             peers.clear();
+            stopLocation();
             releaseMediaIfIdle();
             if (factory != null) { factory.dispose(); factory = null; }
             if (egl != null) { egl.release(); egl = null; }

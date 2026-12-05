@@ -86,6 +86,7 @@
     <div class="card">
       <h2>Ayarlar</h2>
       <div class="opt"><span>Mikrofon (ses)</span><input id="o-audio" class="switch" type="checkbox"></div>
+      <div class="opt"><span>Canlı konumu paylaş<br><small class="muted">İzleyen kişi haritada konumu ve adresi görür</small></span><input id="o-loc" class="switch" type="checkbox"></div>
       <div class="opt"><span>Kamera</span><select id="o-facing"><option value="back">Arka kamera</option><option value="front">Ön kamera</option></select></div>
       <div class="opt"><span>Görüntü kalitesi</span><select id="o-quality"><option value="480">Düşük (mobil veri)</option><option value="720">Orta</option><option value="1080">Yüksek (Wi-Fi)</option></select></div>
       <details>
@@ -113,7 +114,7 @@
       <div class="row"><button class="primary" id="b-run" type="button">Kamerayı başlat</button></div>
       <p class="muted small">Başlattıktan sonra ekranı kapatabilirsiniz. Telefonu şarja takılı ve sabit bir yerde bırakın. Kamera yalnızca biri izlerken çalışır; bildirim çubuğunda her zaman "Uzak Göz açık" uyarısı görünür.</p>
     </div>
-    <p class="muted small">Başkalarını bilgileri dışında kaydetmek yasa dışı olabilir. Uygulamayı yalnızca kendi evinizde, kendi çocuğunuzu, evcil hayvanınızı veya mülkünüzü izlemek için ve gerekli kişilerin bilgisiyle kullanın.</p>
+    <p class="muted small">Başkalarını bilgileri dışında kaydetmek veya konumlarını izlemek yasa dışı olabilir. Uygulamayı yalnızca kendi evinizde, kendi çocuğunuzu, evcil hayvanınızı, aracınızı veya mülkünüzü izlemek için ve gerekli kişilerin bilgisiyle kullanın.</p>
     <button class="btn" id="b-home" type="button">← Geri</button>
   </section>
 </main>
@@ -151,6 +152,7 @@
     $('pw-form').hidden = S.hasKey && !editingPw;
     $('pw-change').hidden = !S.hasKey || editingPw;
     if (document.activeElement !== $('o-audio')) $('o-audio').checked = S.audio;
+    if (document.activeElement !== $('o-loc')) $('o-loc').checked = S.location;
     $('o-facing').value = S.facing;
     $('o-quality').value = String(S.quality);
     if (document.activeElement !== $('o-ntfy')) $('o-ntfy').value = S.ntfy;
@@ -190,6 +192,12 @@
     A.newId(); editingPw = true; render();
   });
   $('o-audio').addEventListener('change', () => A.setOption('audio', String($('o-audio').checked)));
+  $('o-loc').addEventListener('change', () => {
+    const on = $('o-loc').checked;
+    if (on && !confirm('Konum paylaşımı açılsın mı?\n\nKamerayı izleyen herkes bu telefonun canlı konumunu ve adresini görür. Konum yalnızca biri izlerken alınır ve bildirimde "konum paylaşılıyor" yazar.')) { $('o-loc').checked = false; return; }
+    A.setOption('location', String(on));
+    if (on && !S.running) toast('Kamerayı başlatınca konum izni istenecek. "Tam konum"u seçin.');
+  });
   $('o-facing').addEventListener('change', () => A.setOption('facing', $('o-facing').value));
   $('o-quality').addEventListener('change', () => A.setOption('quality', $('o-quality').value));
   $('o-ntfy').addEventListener('change', () => A.setOption('ntfy', $('o-ntfy').value.trim()));

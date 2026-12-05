@@ -181,6 +181,9 @@ ve şifreyle** internet üzerinden izlenir.
   izlerken açılır. Bildirimde "Uzak Göz açık" uyarısı ve Durdur düğmesi. En fazla 3 izleyici.
 - İzleyici: canlı görüntü, ses, ses seviyesi göstergesi, **ses alarmı** (titreşim + bip), ön/arka kamera,
   kalite (480p/720p/1080p), döndürme, tam ekran, fotoğraf; kopunca otomatik yeniden bağlanır.
+- **Canlı konum (isteğe bağlı, varsayılan kapalı):** kamera telefonu açarsa izleyici haritada konumu, adresi,
+  doğruluk payını, hızı ve güncelliği görür; Google Haritalar'da açma / kopyalama. Konum yalnızca biri izlerken
+  alınır (GPS + ağ konumu, ~5 sn'de bir), şifreli kontrol kanalından gider; bildirimde "konum paylaşılıyor" yazar.
 - Doğrudan bağlantıya izin vermeyen bazı ağlar için ayarlardan kendi TURN sunucunuzu girebilirsiniz.
 
 APK: GitHub → Actions → **Android APK** → `UzakGoz-apk`, ya da `cd android && ./gradlew :kamera:assembleDebug`.

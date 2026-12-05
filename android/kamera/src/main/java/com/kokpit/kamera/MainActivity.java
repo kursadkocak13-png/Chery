@@ -112,6 +112,10 @@ public class MainActivity extends Activity {
         if (!has(Manifest.permission.CAMERA)) l.add(Manifest.permission.CAMERA);
         if (prefs.getBoolean("audio", true) && !has(Manifest.permission.RECORD_AUDIO)) l.add(Manifest.permission.RECORD_AUDIO);
         if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) l.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (prefs.getBoolean("location", false) && !has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            l.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            l.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
         return l.toArray(new String[0]);
     }
 
@@ -130,6 +134,12 @@ public class MainActivity extends Activity {
         if (prefs.getBoolean("audio", true) && !has(Manifest.permission.RECORD_AUDIO)) {
             prefs.edit().putBoolean("audio", false).apply();
             emit("error", JSONObject.quote("Mikrofon izni verilmedi: yalnızca görüntü yayınlanacak."));
+        }
+        if (prefs.getBoolean("location", false) && !has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            prefs.edit().putBoolean("location", false).apply();
+            emit("error", JSONObject.quote(has(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    ? "Konum paylaşımı için \"Tam konum\" izni gerekli; konum kapatıldı."
+                    : "Konum izni verilmedi: konum paylaşılmayacak."));
         }
         startForegroundService(new Intent(this, CameraService.class));
     }
@@ -168,6 +178,8 @@ public class MainActivity extends Activity {
                 o.put("turnUser", prefs.getString("turnUser", ""));
                 o.put("camPerm", has(Manifest.permission.CAMERA));
                 o.put("micPerm", has(Manifest.permission.RECORD_AUDIO));
+                o.put("location", prefs.getBoolean("location", false));
+                o.put("locPerm", has(Manifest.permission.ACCESS_FINE_LOCATION));
                 o.put("batteryFree", pm != null && pm.isIgnoringBatteryOptimizations(getPackageName()));
                 return o.toString();
             } catch (Exception e) { return "{}"; }
@@ -202,6 +214,7 @@ public class MainActivity extends Activity {
             SharedPreferences.Editor e = prefs.edit();
             switch (name) {
                 case "audio": e.putBoolean("audio", "true".equals(value)); break;
+                case "location": e.putBoolean("location", "true".equals(value)); break;
                 case "facing": e.putString("facing", "front".equals(value) ? "front" : "back"); break;
                 case "quality": try { e.putInt("quality", Integer.parseInt(value)); } catch (NumberFormatException ignored) { } break;
                 case "ntfy": if (value.startsWith("https://")) e.putString("ntfy", value.replaceAll("/+$", "")); break;
