@@ -192,6 +192,15 @@ public class JobService extends Service {
                         .put("lufs", Math.round(ld.lufs() * 10) / 10.0).put("peak", Math.round(ld.peakDb() * 10) / 10.0)
                         .put("beats", new JSONArray(t.beats.length > 2000 ? java.util.Arrays.copyOf(t.beats, 2000) : t.beats));
             }
+            case "beats": { // videodaki müziğin vuruşları (video zamanına çevrilmiş)
+                File m = w.decoded(a.getString("uri"), f -> j.update(f * 0.5, "Müzik çözülüyor…"));
+                j.update(0.55, "Vuruşlar bulunuyor…");
+                Analysis.Tempo t = Analysis.tempo(m);
+                double st = a.optDouble("start", 0), dur = a.optDouble("dur", 1e9);
+                JSONArray b = new JSONArray();
+                for (double x : t.beats) { double v = x - st; if (v >= 0 && v <= dur && b.length() < 4000) b.put(Math.round(v * 1000) / 1000.0); }
+                return new JSONObject().put("bpm", t.bpm).put("beats", b);
+            }
             case "exportAudio": return exportAudio(ctx, j, a);
             case "exportVideo": {
                 File out = new File(w.tmp, "video_" + System.currentTimeMillis() + ".mp4");

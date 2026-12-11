@@ -220,3 +220,32 @@ Android derlemesi, depo kökündeki web dosyalarını otomatik olarak APK'ya kop
 
 > Not: Bu bağımsız bir hobi projesidir; üreticinin resmi yazılımı değildir. Aracın orijinal
 > sistemlerine müdahale etmez. Sürüş sırasında ekranla etkileşimi en aza indirin.
+
+## Koçak Edits – yapay zekâ ses ayırma, ses stüdyosu, temiz kayıt ve premium video editörü
+
+`android/edits/` (APK). Kişisel kullanım içindir. Uygulamanın **internet izni yoktur**; bütün işlemler telefonda yapılır.
+
+- **Ses Ayır (yapay zekâ):** Demucs (htdemucs) modeli telefonda ONNX Runtime ile çalışır. Şarkıyı 2 kanala (vokal + müzik) ya da 4 kanala (vokal, davul, bas, melodi) ayırır. Kanal karıştırıcıda susturma (M) ve tek çalma (S) vardır; karışım stüdyoya alınabilir, kanallar tek tek kaydedilebilir.
+  Model, derleme sırasında npm'deki `demucs@1.0.0` paketinden indirilir (yaklaşık 174 MB). Model ağırlıkları yalnızca kişisel ve araştırma amaçlı kullanım lisanslıdır.
+- **Ses Stüdyosu:** dalga formu üzerinde seçim yapılır, iki parmakla yakınlaştırılır ve 15 adıma kadar geri alınabilir.
+  - Düzenleme: kırp, sil, sustur, fade, ters çevir, ekle ve karıştır.
+  - Temizleme: tek dokunuşla "Temiz Ses", spektral gürültü azaltma, sessizlik silme.
+  - Ses işleme: EQ, kompresör, limitör, mastering, LUFS normalize, reverb, eko, 8D.
+  - Zaman ve ton: tonu bozmadan tempo, hızı bozmadan pitch.
+  - Hazır efektler: 14 ses değiştirici, slowed + reverb, nightcore.
+  - Analiz: BPM, ton (key/Camelot), LUFS.
+  - Dışa aktarma: MP3 320/192, AAC, WAV 16/24/32.
+- **Kayıt:** doğal, konuşma ve ham (işlenmemiş) mikrofon modları; seviye göstergesi ve duraklatma vardır. Kayıt tek dokunuşla temizlenir. Altyapı ile karaoke/cover kaydı yapılır; senkron düzeltmesi ve otomatik karışım vardır.
+- **Video editörü:** Media3 Transformer ile telefonun donanım kodlayıcısını kullanır.
+  - Kurgu: kes, böl, hız (0.1×–8×), kadraj/odak, döndür, aynala.
+  - Görüntü: 18 LUT filtresi ve 9 renk ayarı; vinyet, gren, bulanıklık.
+  - Hareket ve geçiş: Ken Burns ve geçişler (kararma, flaş, yakınlaşma, dönme).
+  - Yazı: animasyonlu yazılar (pop, kayma, daktilo, degrade, kontur).
+  - Ses: müzik ve seslendirme, ses kısma (ducking), ritim efektleri.
+  - Çıkış: 9:16, 16:9, 1:1, 4:5 ve 21:9 biçimleri; 720p'den 4K'ya, 60 fps, HEVC.
+  - WebGL önizleme dışa aktarma ile aynı mantıkla çizilir.
+- **Auto Cut:** klipleri ve isteğe bağlı müziği seçersiniz, uygulama videoyu kendisi kurgular.
+  - Her kare netlik, hareket, renk, yüz ve sahne değişimine göre puanlanır.
+  - En iyi anlar müziğin vuruşlarına göre kesilir.
+  - Dört stil vardır: Dinamik, Sinematik, Vlog ve Hikâye.
+  - Bu bulut tabanlı bir dil modeli değildir; telefonda çalışan algoritmik bir analizdir.
