@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.kocak.edits'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.kocak.edits'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // Demucs modeli derleme sırasında indirilip üretilen assets klasörüne konur (GitHub 100 MB sınırı)
+    sourceSets.main.assets.srcDirs += layout.buildDirectory.dir('generated/model')
+}
+
+// --- Demucs v4 (htdemucs) ONNX modeli: npm paketinden çıkarılır ---
+// Kod MIT; model ağırlıkları yalnızca kişisel/araştırma kullanımı içindir (bu uygulama kişiseldir).
+def modelUrl = 'https://registry.npmjs.org/demucs/-/demucs-1.0.0.tgz'
+def modelOut = layout.buildDirectory.file('generated/model/model/htdemucs.onnx')
+tasks.register('demucsModel') {
+    outputs.file(modelOut)
+    doLast {
+        def out = modelOut.get().asFile
+        if (out.exists() && out.length() == 174263526L) return
+        out.parentFile.mkdirs()
+        def tgz = new File(temporaryDir, 'demucs.tgz')
+        if (!tgz.exists() || tgz.length() < 90_000_000L) {
+            logger.lifecycle("Demucs modeli indiriliyor: $modelUrl")
+            new URL(modelUrl).withInputStream { i -> tgz.withOutputStream { o -> o << i } }
+        }
+        copy {
+            from(tarTree(resources.gzip(tgz))) { include 'package/htdemucs.onnx'; eachFile { it.path = it.name } }
+            into out.parentFile
+            includeEmptyDirs = false
+        }
+        if (out.length() != 174263526L) throw new GradleException("htdemucs.onnx boyutu beklenmedik: ${out.length()}")
+    }
+}
+preBuild.dependsOn 'demucsModel'
+
+def media3 = '1.8.0'
+dependencies {
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.22.0'
+    // MP3 kodlayıcı (saf Java LAME portu)
+    implementation 'de.sciss:jump3r:1.0.5'
+    implementation "androidx.media3:media3-transformer:$media3"
+    implementation "androidx.media3:media3-effect:$media3"
+    implementation "androidx.media3:media3-common:$media3"
+}
