@@ -233,14 +233,38 @@
 
   // ---- gösterge
   const THEMES = [
-    { id: 'neon', n: 'Neon', d: 'Parlak tek kadran' },
-    { id: 'spor', n: 'Spor', d: 'Kırmızı yarış teması' },
-    { id: 'klasik', n: 'Klasik', d: 'İkiz kadran' },
-    { id: 'minimal', n: 'Minimal', d: 'Büyük dijital hız' },
+    { id: 'neon', n: 'Neon', d: 'Parlayan cam kadranlar' },
+    { id: 'spor', n: 'Karbon Spor', d: 'Karbon fiber, kırmızı ibre' },
+    { id: 'klasik', n: 'Krom Klasik', d: 'Krom çerçeve, turuncu ibre' },
+    { id: 'luks', n: 'Lüks', d: 'Altın detaylar, ince çizgi' },
+    { id: 'retro', n: 'Retro', d: '80\u2019ler kehribar ekran' },
+    { id: 'hud', n: 'HUD', d: 'Altıgen fütüristik' },
+    { id: 'gece', n: 'Gece Mavisi', d: 'Derin mavi, yumuşak ışık' },
+    { id: 'pist', n: 'Pist', d: 'Yarış vites ışıkları' },
+    { id: 'minimal', n: 'Minimal', d: 'Büyük dijital paneller' },
     { id: 'harita', n: 'Harita', d: 'Tam ekran navigasyon' }
   ];
+  // sürüş modu ve tema ana ekrana da uygulanır
+  const MODES = { eco: { n: 'ECO', col: '#2fd189', say: 'Eko mod' }, normal: { n: 'NORMAL', col: null, say: 'Normal mod' }, sport: { n: 'SPORT', col: '#ff2d4a', say: 'Spor mod' } };
+  const TCOL = { spor: '#ff2d4a', luks: '#d9b46a', retro: '#ffb020', hud: '#3cf2ff', gece: '#6aa8ff', pist: '#ff7a1a' };
+  function applyLook() {
+    const m = MODES[theme.mode] || MODES.normal;
+    const ac = m.col || TCOL[theme.theme] || theme.color;
+    const r = document.documentElement;
+    r.dataset.t = theme.theme; r.dataset.m = theme.mode || 'normal';
+    r.style.setProperty('--ac', ac);
+    $$('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === (theme.mode || 'normal')));
+  }
+  function setMode(md) {
+    if (theme.mode === md) return;
+    theme.mode = md; sendTheme();
+    call('speak', MODES[md].say);
+    document.body.classList.remove('flash'); void document.body.offsetWidth; document.body.classList.add('flash');
+    toast(MODES[md].n + ' mod');
+  }
+  $$('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
   const COLORS = ['#00e0ff', '#2fd189', '#ff3d7f', '#ffb020', '#a970ff', '#ff5a36', '#ffffff'];
-  let theme = Object.assign({ theme: 'neon', color: '#00e0ff', map: true, media: true, limitOn: true, limit: 120, up: true }, store.get('theme', {}));
+  let theme = Object.assign({ theme: 'neon', color: '#00e0ff', map: true, media: true, limitOn: true, limit: 120, up: true, mode: 'normal' }, store.get('theme', {}));
   function sendTheme() {
     store.set('theme', theme);
     call('theme', JSON.stringify(theme));
@@ -254,7 +278,8 @@
     COLORS.forEach(x => { const b = document.createElement('button'); b.style.background = x; b.className = x === theme.color ? 'on' : ''; b.onclick = () => { theme.color = x; sendTheme(); }; c.appendChild(b); });
     $('#c-map').checked = theme.map; $('#c-media').checked = theme.media; $('#c-limit').checked = theme.limitOn;
     $('#c-lim').value = theme.limit; $('#c-up').checked = theme.up !== false; $('#c-lim-v').textContent = theme.limit;
-    $('#q-cl-s').textContent = (THEMES.find(x => x.id === theme.theme) || THEMES[0]).n + ' teması';
+    $('#q-cl-s').textContent = (THEMES.find(x => x.id === theme.theme) || THEMES[0]).n + ' · ' + (MODES[theme.mode] || MODES.normal).n;
+    applyLook();
   }
   $('#c-map').onchange = e => { theme.map = e.target.checked; sendTheme(); };
   $('#c-media').onchange = e => { theme.media = e.target.checked; sendTheme(); };

@@ -148,3 +148,40 @@ input[type=range] { flex: 1; accent-color: var(--ac); height: 40px; }
 .home .quick { grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; }
 .app .bi { width: 72px; height: 72px; border-radius: 18px; background: linear-gradient(135deg, #0e2a3a, #10506a); display: grid; place-items: center; font-size: 38px; }
 #nm.leaflet-container { background: #0a0d14; }
+
+/* sürüş modu düğmeleri */
+.modes { display: flex; gap: 6px; margin-top: 16px; background: var(--s2); border-radius: 16px; padding: 5px; }
+.modes button { flex: 1; height: 46px; border-radius: 12px; font-weight: 800; font-size: 15px; color: var(--mut); letter-spacing: .5px; }
+.modes button.on { background: var(--ac); color: #000; box-shadow: 0 0 18px var(--ac); }
+.modes.big button { height: 58px; font-size: 18px; }
+body.flash::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50; animation: mflash 1.1s ease-out; background: radial-gradient(circle at 50% 50%, var(--ac), transparent 70%); }
+@keyframes mflash { 0% { opacity: .55; } 100% { opacity: 0; } }
+
+/* ana ekran gösterge temasıyla birlikte değişir */
+.btn.pri { background: var(--ac); color: #000; }
+#rail button.on { box-shadow: inset 3px 0 0 var(--ac); }
+#rail .logo b, .speed-row #h-speed { color: var(--ac); }
+.np-c button.pri { background: var(--ac); }
+.card, .q, .dock { transition: background .6s, border-color .6s, box-shadow .6s; }
+.card, .q, .dock { border-color: color-mix(in srgb, var(--ac) 18%, transparent); }
+html[data-t=neon] .card, html[data-t=neon] .q { box-shadow: 0 0 24px color-mix(in srgb, var(--ac) 12%, transparent); }
+html[data-t=spor] body, html[data-t=spor] #rail { background: repeating-linear-gradient(45deg, #0b0c0e 0 6px, #131518 6px 12px); }
+html[data-t=spor] .card, html[data-t=spor] .q, html[data-t=spor] .dock { background: rgba(14,15,18,.92); border-color: rgba(255,45,74,.35); }
+html[data-t=klasik] .card, html[data-t=klasik] .q, html[data-t=klasik] .dock { background: linear-gradient(180deg, #171a20, #0d0f13); border: 2px solid; border-image: linear-gradient(135deg, #e9edf2, #5c626b, #d6dbe2, #3f444b) 1; border-radius: 0; }
+html[data-t=luks] body { background: radial-gradient(circle at 30% 0%, #1d160b, #050403 70%); }
+html[data-t=luks] #rail { background: #070604; }
+html[data-t=luks] .card, html[data-t=luks] .q, html[data-t=luks] .dock { background: rgba(20,15,8,.85); border-color: rgba(217,180,106,.5); }
+html[data-t=luks] .big-time { color: #f3dca6; }
+html[data-t=retro] body { font-family: "Courier New", ui-monospace, monospace; background: #080500; }
+html[data-t=retro] .card, html[data-t=retro] .q, html[data-t=retro] .dock { background: rgba(20,12,0,.9); border-color: rgba(255,176,32,.4); border-radius: 6px; }
+html[data-t=retro] .big-time, html[data-t=retro] b { color: #ffc24a; text-shadow: 0 0 8px rgba(255,176,32,.6); }
+html[data-t=hud] body { background: #00080c linear-gradient(rgba(60,242,255,.05) 1px, transparent 1px) 0 0 / 100% 32px; }
+html[data-t=hud] .card, html[data-t=hud] .q, html[data-t=hud] .dock { background: rgba(0,20,28,.7); border-color: rgba(60,242,255,.45); clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); border-radius: 0; }
+html[data-t=gece] body { background: linear-gradient(160deg, #0a1430, #03050c 60%); }
+html[data-t=gece] .card, html[data-t=gece] .q, html[data-t=gece] .dock { background: rgba(14,24,52,.7); border-color: rgba(106,168,255,.3); }
+html[data-t=pist] body { background: #07080a linear-gradient(90deg, transparent 0 calc(100% - 10px), rgba(255,122,26,.25) calc(100% - 10px)); }
+html[data-t=pist] .card, html[data-t=pist] .q, html[data-t=pist] .dock { background: #0e1013; border-color: rgba(255,122,26,.4); border-left: 4px solid var(--ac); }
+html[data-m=eco] .big-time { color: #bff3d9; }
+html[data-m=sport] .card, html[data-m=sport] .q { box-shadow: 0 0 26px rgba(255,45,74,.18); }
+html[data-m=sport] .big-time { font-weight: 700; font-style: italic; }
+.themes { grid-template-columns: 1fr 1fr; max-height: none; }

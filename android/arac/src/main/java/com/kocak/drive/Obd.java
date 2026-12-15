@@ -115,16 +115,38 @@ final class Obd {
             if (r.contains("UNABLE") || r.contains("ERROR")) throw new IOException("Araç cevap vermedi (kontak açık mı?)");
             state("connected", null);
             int n = 0;
-            Double coolant = null;
+            Double coolant = null, fuel = null, lph = null, iat = 25.0, amb = null;
+            boolean mafOk = true;
             while (run) {
                 Integer sp = pid(cmd(in, out, "010D", 2000), "0D", 1);
                 Integer rp = pid(cmd(in, out, "010C", 2000), "0C", 2);
-                if (n++ % 25 == 0) { Integer c = pid(cmd(in, out, "0105", 2000), "05", 1); if (c != null) coolant = c - 40.0; }
+                double rpm = rp == null ? 0 : rp / 4.0;
+                // yakıt tüketimi: hava akışı (MAF) varsa ondan, yoksa emme basıncı + hava sıcaklığından (hız-yoğunluk yöntemi)
+                if (n % 2 == 0) {
+                    Double maf = null;
+                    if (mafOk) { Integer m = pid(cmd(in, out, "0110", 2000), "10", 2); if (m != null) maf = m / 100.0; else mafOk = false; }
+                    if (maf == null) {
+                        Integer map = pid(cmd(in, out, "010B", 2000), "0B", 1);
+                        if (n % 20 == 0) { Integer t = pid(cmd(in, out, "010F", 2000), "0F", 1); if (t != null) iat = t - 40.0; }
+                        // 1.6 L motor, hacimsel verim ~%85; turbo basıncı MAP'e yansır
+                        if (map != null && rpm > 0) maf = rpm / 120.0 * (map * 1000.0 * 1.598e-3 * 0.85) / (287.05 * (iat + 273.15)) * 1000.0;
+                    }
+                    if (maf != null) lph = maf * 3600.0 / (14.7 * 745.0);
+                }
+                if (n % 25 == 0) {
+                    Integer c = pid(cmd(in, out, "0105", 2000), "05", 1); if (c != null) coolant = c - 40.0;
+                    Integer f = pid(cmd(in, out, "012F", 2000), "2F", 1); if (f != null) fuel = f * 100.0 / 255.0;
+                    Integer a = pid(cmd(in, out, "0146", 2000), "46", 1); if (a != null) amb = a - 40.0;
+                }
+                n++;
                 if (sp != null) kmh = sp;
                 JSONObject o = new JSONObject().put("state", "data").put("name", name);
                 if (sp != null) o.put("speed", sp);
-                if (rp != null) o.put("rpm", rp / 4.0);
+                if (rp != null) o.put("rpm", rpm);
                 if (coolant != null) o.put("coolant", coolant);
+                if (fuel != null) o.put("fuel", Math.round(fuel * 10) / 10.0);
+                if (lph != null) o.put("lph", Math.round(lph * 100) / 100.0);
+                if (amb != null) o.put("ambient", amb);
                 Hub.emit("obd", o.toString());
             }
         } finally {
