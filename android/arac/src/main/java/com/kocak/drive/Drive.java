@@ -18,6 +18,8 @@ final class Drive implements LocationListener {
     private long lastFix;
     private double speed, heading, lat, lon, acc;
     private boolean on;
+    /** Son bilinen GPS hızı (km/s), bilinmiyorsa -1: tam ekran video kilidi kullanır */
+    static volatile double kmh = -1;
     private final Runnable stale = new Runnable() {
         @Override public void run() {
             // 4 sn boyunca konum gelmezse (tünel, kapalı otopark) hız bilinmiyor say
@@ -61,6 +63,7 @@ final class Drive implements LocationListener {
     private void push(boolean fresh) {
         try {
             boolean known = System.currentTimeMillis() - lastFix < 4000;
+            kmh = known ? speed : -1;
             JSONObject o = new JSONObject().put("speed", known ? Math.round(speed * 10) / 10.0 : -1).put("heading", heading)
                     .put("lat", lat).put("lon", lon).put("acc", acc).put("gps", known).put("t", System.currentTimeMillis());
             Hub.emit("drive", o.toString());

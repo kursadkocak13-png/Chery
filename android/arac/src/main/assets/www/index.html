@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Koçak Drive</title>
+<link rel="stylesheet" href="lib/leaflet.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -11,6 +12,7 @@
   <nav id="rail">
     <div class="logo">K<b>D</b></div>
     <button data-p="home" class="on"><i>⌂</i><span>Ana ekran</span></button>
+    <button data-p="map"><i>🧭</i><span>Harita</span></button>
     <button data-p="apps"><i>▦</i><span>Uygulamalar</span></button>
     <button data-p="video"><i>▶</i><span>Video</span></button>
     <button data-p="cluster"><i>◐</i><span>Gösterge</span></button>
@@ -33,13 +35,36 @@
           </div>
         </div>
         <div class="quick">
-          <button class="q" id="q-nav"><i>🧭</i><b>Navigasyon</b><span id="q-nav-s">Uygulama seçin</span></button>
+          <button class="q" data-go="map"><i>🧭</i><b>Harita</b><span id="q-map-s">Yerleşik navigasyon</span></button>
+          <button class="q" id="q-yt"><i>▶️</i><b>YouTube</b><span id="q-yt-s">Dizi, film, müzik</span></button>
+          <button class="q" id="q-nav"><i>🗺</i><b>Navigasyon uygulaması</b><span id="q-nav-s">Yandex, Google…</span></button>
           <button class="q" data-go="video"><i>🎬</i><b>Video</b><span>USB ve internet</span></button>
           <button class="q" data-go="cluster"><i>🛞</i><b>Gösterge</b><span id="q-cl-s">Temalar ve harita</span></button>
           <button class="q" data-go="apps"><i>▦</i><b>Uygulamalar</b><span id="q-apps-s"></span></button>
         </div>
       </div>
       <div class="dock" id="dock"></div>
+    </section>
+
+    <section class="page" id="p-map">
+      <div id="nm"></div>
+      <div class="n-top">
+        <div class="n-search"><input type="text" id="n-q" placeholder="Nereye gidiyoruz? (adres, yer, şehir)"><button class="btn pri" id="n-go">Ara</button></div>
+        <div class="n-res list hide" id="n-res"></div>
+      </div>
+      <div class="n-turn hide" id="n-turn"><div class="n-arrow" id="n-arrow">↑</div><div><b id="n-dist">--</b><div id="n-text"></div><div class="mut small" id="n-then"></div></div></div>
+      <div class="n-side">
+        <button class="nbtn" id="n-center" title="Konumuma dön">◎</button>
+        <button class="nbtn" id="n-voice" title="Sesli yönlendirme">🔊</button>
+      </div>
+      <div class="n-bar hide" id="n-bar">
+        <div><b id="n-remain">--</b><span class="mut small">kalan</span></div>
+        <div><b id="n-time">--</b><span class="mut small">süre</span></div>
+        <div><b id="n-eta">--</b><span class="mut small">varış</span></div>
+        <div class="n-dest" id="n-dest"></div>
+        <button class="btn" id="n-stop">✕ Rotayı bitir</button>
+      </div>
+      <div class="n-speed" id="n-speed"><b>--</b><span>km/h</span></div>
     </section>
 
     <section class="page" id="p-apps">
@@ -77,9 +102,14 @@
           <label class="chk"><input type="checkbox" id="c-map" checked> Ortada harita göster (internet gerekir)</label>
           <label class="chk"><input type="checkbox" id="c-media" checked> Çalan şarkıyı göster</label>
           <label class="chk"><input type="checkbox" id="c-limit" checked> Hız uyarısı</label>
+          <label class="chk"><input type="checkbox" id="c-up" checked> Harita yönü: gidiş yönü yukarı</label>
           <div class="row" style="margin-top:6px"><span class="mut small">Uyarı hızı</span><input type="range" id="c-lim" min="30" max="160" step="10" value="120"><b id="c-lim-v">120</b></div>
         </div>
-        <div class="prev-wrap"><div class="mut small">Önizleme</div><iframe id="c-prev" src="cluster.html?preview=1"></iframe></div>
+        <div class="prev-wrap"><div class="mut small">Önizleme</div><iframe id="c-prev" src="cluster.html?preview=1"></iframe>
+          <h3>Devir (RPM) kaynağı</h3>
+          <div class="card"><div class="row between"><div><b id="o-st">Tahmini devir (GPS hızından)</b><div class="mut small" id="o-sub">Gerçek devir için ELM327 Bluetooth OBD adaptörü takıp eşleştirin.</div></div>
+            <div class="btns"><button class="btn" id="o-pick">Adaptör seç</button><button class="btn hide" id="o-forget">Kaldır</button></div></div></div>
+        </div>
       </div>
     </section>
 
@@ -97,6 +127,7 @@
       <div class="cols">
         <div class="card"><h3>Cihaz</h3><div id="s-dev" class="kv"></div></div>
         <div class="card"><h3>Ekranlar</h3><div id="s-disp" class="kv"></div><p class="mut small" id="s-disp-note"></p></div>
+        <div class="card"><h3>Araç sistemi (ambiyans, sürüş modu)</h3><div id="s-veh" class="kv"></div><p class="mut small" id="s-veh-note"></p></div>
         <div class="card"><h3>İzinler ve ayarlar</h3><div id="s-perm" class="kv"></div>
           <div class="btns" style="margin-top:10px">
             <button class="btn" data-set="home">Varsayılan ana ekran</button><button class="btn" data-set="wifi">Wi-Fi</button><button class="btn" data-set="bt">Bluetooth</button><button class="btn" data-set="all">Ayarlar</button>
@@ -107,6 +138,8 @@
 </div>
 <div id="menu" class="hide"></div>
 <div id="toast"></div>
+<script src="lib/leaflet.js"></script>
+<script src="nav.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

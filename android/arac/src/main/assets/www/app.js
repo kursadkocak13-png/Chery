@@ -31,7 +31,9 @@
     if (p === 'apps') loadApps();
     if (p === 'cluster') loadDisplays();
     if (p === 'install') refreshInstall();
-    if (p === 'system') loadSystem();
+    if (p === 'system') { loadSystem(); loadVehicle(); }
+    if (p === 'map') { ensureNav(); setTimeout(() => nmap && nmap.invalidateSize(), 50); navUi(); }
+    if (p === 'cluster') renderObd();
   }
   $$('#rail button').forEach(b => b.onclick = () => go(b.dataset.p));
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
@@ -109,6 +111,14 @@
   function renderApps() {
     const q = $('#a-q').value.trim().toLocaleLowerCase('tr'), sys = $('#a-sys').checked;
     const g = $('#a-grid'); g.innerHTML = '';
+    // yerleşik uygulamalar: araçta karşılığı yoksa bunlar kullanılır
+    const built = [{ l: 'Harita', i: '🧭', f: () => go('map') }];
+    if (!apps.some(a => a.pkg === 'com.google.android.youtube')) built.push({ l: 'YouTube', i: '▶️', f: () => call('openWeb', 'https://m.youtube.com/') });
+    built.forEach(x => {
+      if (q && !x.l.toLocaleLowerCase('tr').includes(q)) return;
+      const b = document.createElement('button'); b.className = 'app';
+      b.innerHTML = '<div class="bi">' + x.i + '</div><span>' + x.l + '</span>'; b.onclick = x.f; g.appendChild(b);
+    });
     apps.filter(a => (sys || !a.sys) && (!q || a.label.toLocaleLowerCase('tr').includes(q) || a.pkg.includes(q))).forEach(a => g.appendChild(appEl(a)));
     if (!g.children.length) g.innerHTML = '<p class="mut">Uygulama bulunamadı.</p>';
   }
@@ -230,7 +240,7 @@
     { id: 'harita', n: 'Harita', d: 'Tam ekran navigasyon' }
   ];
   const COLORS = ['#00e0ff', '#2fd189', '#ff3d7f', '#ffb020', '#a970ff', '#ff5a36', '#ffffff'];
-  let theme = Object.assign({ theme: 'neon', color: '#00e0ff', map: true, media: true, limitOn: true, limit: 120 }, store.get('theme', {}));
+  let theme = Object.assign({ theme: 'neon', color: '#00e0ff', map: true, media: true, limitOn: true, limit: 120, up: true }, store.get('theme', {}));
   function sendTheme() {
     store.set('theme', theme);
     call('theme', JSON.stringify(theme));
@@ -243,7 +253,7 @@
     const c = $('#c-colors'); c.innerHTML = '';
     COLORS.forEach(x => { const b = document.createElement('button'); b.style.background = x; b.className = x === theme.color ? 'on' : ''; b.onclick = () => { theme.color = x; sendTheme(); }; c.appendChild(b); });
     $('#c-map').checked = theme.map; $('#c-media').checked = theme.media; $('#c-limit').checked = theme.limitOn;
-    $('#c-lim').value = theme.limit; $('#c-lim-v').textContent = theme.limit;
+    $('#c-lim').value = theme.limit; $('#c-up').checked = theme.up !== false; $('#c-lim-v').textContent = theme.limit;
     $('#q-cl-s').textContent = (THEMES.find(x => x.id === theme.theme) || THEMES[0]).n + ' teması';
   }
   $('#c-map').onchange = e => { theme.map = e.target.checked; sendTheme(); };
@@ -323,10 +333,183 @@
   }
   $$('[data-set]').forEach(b => b.onclick = () => call('openSettings', b.dataset.set === 'all' ? 'other' : b.dataset.set));
 
-  on('resume', () => { refreshMediaPerm(); loadApps(); if (page === 'install') refreshInstall(); if (page === 'system') loadSystem(); });
+  // ---- yerleşik harita ve navigasyon
+  let nmap = null, me = null, line = null, destMk = null, follow = true, pos = null, rt = store.get('route', null), prog = null, offCount = 0, said = {}, rerouting = false;
+  let voice = store.get('voice', true);
+  function ensureNav() {
+    if (nmap || !window.L) return;
+    nmap = L.map('nm', { zoomControl: false, attributionControl: true }).setView(pos ? [pos.lat, pos.lon] : [41.0082, 28.9784], pos ? 16 : 11);
+    L.tileLayer(NAV_TILES.url, NAV_TILES.opt).addTo(nmap);
+    me = L.marker([0, 0], { interactive: false, icon: L.divIcon({ className: 'me-dot', html: '<div id="me-ico"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="rgba(0,224,255,.18)"/><path d="M22 6 L33 36 L22 29 L11 36 Z" fill="#00e0ff" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></div>' }) });
+    if (pos) me.addTo(nmap).setLatLng([pos.lat, pos.lon]);
+    nmap.on('dragstart', () => { follow = false; });
+    nmap.on('click', e => { if (!rt) destMenu({ name: 'Haritada seçilen nokta', lat: e.latlng.lat, lon: e.latlng.lng }); });
+    if (rt) drawRoute();
+  }
+  function drawRoute() {
+    if (!nmap) return;
+    if (line) { line.remove(); line = null; } if (destMk) { destMk.remove(); destMk = null; }
+    if (!rt) return;
+    line = L.polyline(rt.coords, { color: '#00b7ff', weight: 9, opacity: .9 }).addTo(nmap);
+    destMk = L.circleMarker([rt.to.lat, rt.to.lon], { radius: 11, color: '#fff', weight: 3, fillColor: '#ff3d7f', fillOpacity: 1 }).addTo(nmap);
+  }
+  function navUi() {
+    const on = !!rt;
+    $('#p-map').classList.toggle('routing', on);
+    $('#n-turn').classList.toggle('hide', !on);
+    $('#n-bar').classList.toggle('hide', !on);
+    $('#n-voice').classList.toggle('off', !voice);
+    $('#q-map-s').textContent = on ? '→ ' + rt.to.name : 'Yerleşik navigasyon';
+    if (!on) return;
+    $('#n-dest').textContent = '🏁 ' + rt.to.name;
+    if (!prog) { $('#n-dist').textContent = Nav.fmtDist(rt.dist); $('#n-text').textContent = rt.steps[1] ? rt.steps[1].text : ''; $('#n-arrow').textContent = rt.steps[1] ? rt.steps[1].arrow : '↑'; $('#n-remain').textContent = Nav.fmtDist(rt.dist); $('#n-time').textContent = Nav.fmtTime(rt.dur); $('#n-eta').textContent = Nav.fmtEta(rt.dur); return; }
+    $('#n-arrow').textContent = prog.next.arrow;
+    $('#n-dist').textContent = Nav.fmtDist(prog.toNext);
+    $('#n-text').textContent = prog.next.text;
+    $('#n-then').textContent = prog.after && prog.toNext < 1500 ? 'Sonra: ' + prog.after.text : '';
+    $('#n-remain').textContent = Nav.fmtDist(prog.remain);
+    $('#n-time').textContent = Nav.fmtTime(prog.eta);
+    $('#n-eta').textContent = Nav.fmtEta(prog.eta);
+  }
+  function say(t) { if (voice) call('speak', t); }
+  function navTick() {
+    if (!rt || !pos) return;
+    prog = Nav.progress(rt, pos.lat, pos.lon, prog ? prog.idx : null);
+    // sesli uyarılar: 600 m, 150 m ve manevra anında (adım başına bir kez)
+    const k = prog.step, d = prog.toNext;
+    if (d < 650 && d > 450 && !said[k + 'a']) { said[k + 'a'] = 1; say(Nav.fmtDist(d).replace(',', ' virgül ') + ' sonra ' + prog.next.text); }
+    if (d < 160 && d > 40 && !said[k + 'b']) { said[k + 'b'] = 1; say(prog.next.text); }
+    if (prog.arrived) { say('Varış noktasına ulaştınız'); toast('🏁 Hedefe ulaştınız'); stopRoute(); return; }
+    // rotadan çıkıldıysa yeniden hesapla
+    if (prog.off > 70 && speed > 5) offCount++; else offCount = 0;
+    if (offCount >= 4 && !rerouting) { offCount = 0; reroute(); }
+    navUi();
+  }
+  async function startRoute(dest) {
+    if (!pos) { toast('Önce GPS konumu gerekli'); return; }
+    toast('Rota hesaplanıyor…');
+    try {
+      rt = await Nav.route(pos, dest);
+      prog = null; said = {}; store.set('route', rt);
+      addRecent(dest);
+      call('route', JSON.stringify(rt));
+      drawRoute(); follow = true;
+      if (nmap) nmap.fitBounds(line.getBounds(), { padding: [80, 80] });
+      setTimeout(() => { follow = true; }, 3500);
+      navUi(); navTick();
+      say('Rota hazır. ' + Nav.fmtDist(rt.dist).replace(',', ' virgül ') + ', yaklaşık ' + Nav.fmtTime(rt.dur).replace('sa', 'saat').replace('dk', 'dakika'));
+    } catch (e) { toast('Rota alınamadı: ' + e.message, 4000); }
+  }
+  async function reroute() {
+    rerouting = true;
+    try { const to = rt.to; rt = await Nav.route(pos, to); prog = null; said = {}; store.set('route', rt); call('route', JSON.stringify(rt)); drawRoute(); say('Rota yeniden hesaplandı'); }
+    catch (e) { }
+    rerouting = false;
+  }
+  function stopRoute() { rt = null; prog = null; store.set('route', null); call('route', ''); drawRoute(); navUi(); }
+  function addRecent(d) {
+    const r = store.get('recent', []).filter(x => Math.abs(x.lat - d.lat) > 1e-4 || Math.abs(x.lon - d.lon) > 1e-4);
+    r.unshift({ name: d.name, addr: d.addr || '', lat: d.lat, lon: d.lon }); store.set('recent', r.slice(0, 12));
+  }
+  function destMenu(d) {
+    const favs = store.get('favs', {});
+    menu(d.name, null, [
+      ['🧭', 'Rotayı başlat', () => startRoute(d)],
+      ['🏠', 'Ev olarak kaydet', () => { favs.ev = d; store.set('favs', favs); toast('Ev kaydedildi'); }],
+      ['💼', 'İş olarak kaydet', () => { favs.is = d; store.set('favs', favs); toast('İş kaydedildi'); }]
+    ]);
+  }
+  function resItem(box, d, ico) {
+    const b = document.createElement('button'); b.className = 'it';
+    b.innerHTML = '<span>' + ico + '</span><div class="t"><b>' + esc(d.name) + '</b><span class="mut small">' + esc(d.addr || '') + (d.km != null ? ' · ' + d.km.toFixed(d.km < 10 ? 1 : 0) + ' km' : '') + '</span></div>';
+    b.onclick = () => { $('#n-res').classList.add('hide'); $('#n-q').blur(); startRoute(d); };
+    let t; b.addEventListener('pointerdown', () => { t = setTimeout(() => { t = 0; destMenu(d); }, 600); });
+    b.addEventListener('pointerup', () => clearTimeout(t));
+    box.appendChild(b);
+  }
+  function showSaved() {
+    const box = $('#n-res'); box.innerHTML = '';
+    const favs = store.get('favs', {}), rec = store.get('recent', []);
+    if (favs.ev || favs.is) { box.insertAdjacentHTML('beforeend', '<div class="sec">Kayıtlı</div>'); if (favs.ev) resItem(box, Object.assign({}, favs.ev, { name: 'Ev — ' + favs.ev.name }), '🏠'); if (favs.is) resItem(box, Object.assign({}, favs.is, { name: 'İş — ' + favs.is.name }), '💼'); }
+    if (rec.length) { box.insertAdjacentHTML('beforeend', '<div class="sec">Son gidilenler</div>'); rec.forEach(d => resItem(box, d, '🕘')); }
+    if (!box.children.length) box.innerHTML = '<p class="mut small" style="padding:8px">Adres yazıp “Ara”ya basın. Haritaya dokunarak da hedef seçebilirsiniz. Sonuca uzun basınca Ev/İş olarak kaydedilir.</p>';
+    box.classList.remove('hide');
+  }
+  async function doSearch() {
+    const q = $('#n-q').value.trim(); if (!q) { showSaved(); return; }
+    const box = $('#n-res'); box.innerHTML = '<p class="mut small" style="padding:8px">Aranıyor…</p>'; box.classList.remove('hide');
+    try {
+      const r = await Nav.search(q, pos);
+      box.innerHTML = '';
+      if (!r.length) box.innerHTML = '<p class="mut small" style="padding:8px">Sonuç bulunamadı.</p>';
+      r.forEach(d => resItem(box, d, '📍'));
+    } catch (e) { box.innerHTML = '<p class="small" style="padding:8px;color:#ff6b6b">Arama yapılamadı — internet bağlantısını kontrol edin.</p>'; }
+  }
+  $('#n-go').onclick = doSearch;
+  $('#n-q').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
+  $('#n-q').onfocus = () => { if (!$('#n-q').value) showSaved(); };
+  $('#n-center').onclick = () => { follow = true; if (nmap && pos) nmap.setView([pos.lat, pos.lon], 17); $('#n-res').classList.add('hide'); };
+  $('#n-voice').onclick = () => { voice = !voice; store.set('voice', voice); navUi(); toast(voice ? 'Sesli yönlendirme açık' : 'Sesli yönlendirme kapalı'); };
+  $('#n-stop').onclick = () => { stopRoute(); toast('Rota bitirildi'); };
+  on('drive', d => {
+    if (!d || !(d.lat || d.lon)) return;
+    pos = { lat: d.lat, lon: d.lon };
+    const sp = $('#n-speed');
+    sp.firstChild.textContent = d.speed < 0 ? '--' : Math.round(d.speed);
+    sp.classList.toggle('over', theme.limitOn && d.speed > theme.limit);
+    if (nmap) {
+      if (!nmap.hasLayer(me)) me.addTo(nmap);
+      me.setLatLng([pos.lat, pos.lon]);
+      const ic = document.getElementById('me-ico'); if (ic) ic.style.transform = 'rotate(' + (d.heading || 0) + 'deg)';
+      if (follow && page === 'map') nmap.setView([pos.lat, pos.lon], Math.max(nmap.getZoom(), rt ? 16 : 15), { animate: true });
+    }
+    navTick();
+  });
+  // rota başka bir ekrandan değiştiyse
+  on('route', r => { if (!r && rt) { rt = null; prog = null; drawRoute(); navUi(); } });
+
+  // ---- YouTube: araçta uygulama varsa onu, yoksa uygulama içi YouTube
+  const YT = 'com.google.android.youtube';
+  $('#q-yt').onclick = () => {
+    if (call('hasApp', YT)) { openApp(YT); return; }
+    call('openWeb', 'https://m.youtube.com/');
+  };
+  function ytLabel() { $('#q-yt-s').textContent = call('hasApp', YT) ? 'YouTube uygulaması' : 'Uygulama içi YouTube'; }
+
+  // ---- OBD (gerçek devir)
+  let obd = { state: 'off' };
+  on('obd', o => { if (!o) return; if (o.state !== 'data' || obd.state !== 'data') { obd = Object.assign(obd, o); renderObd(); } else Object.assign(obd, o); });
+  function renderObd() {
+    const saved = call('obdSaved');
+    const M = { connecting: 'Bağlanıyor…', connected: 'Bağlandı — araç verisi okunuyor', data: 'Gerçek devir okunuyor ✓', error: 'Bağlanamadı', off: '' };
+    $('#o-st').textContent = saved ? (obd.name || 'OBD adaptörü') + ': ' + (M[obd.state] || '') : 'Tahmini devir (GPS hızından)';
+    $('#o-sub').textContent = obd.state === 'error' ? (obd.msg || '') + ' — kontak açıkken kendiliğinden yeniden denenir.' : saved ? 'Adaptör kayıtlı; uygulama açılınca otomatik bağlanır.' : 'Gerçek devir için ELM327 Bluetooth OBD adaptörü takıp araç Bluetooth ayarından eşleştirin.';
+    $('#o-forget').classList.toggle('hide', !saved);
+  }
+  $('#o-pick').onclick = () => {
+    if (A && !call('btPermission')) { toast('Bluetooth izni verin, sonra tekrar deneyin'); return; }
+    const list = json(call('obdDevices'), []) || [];
+    if (!list.length) { toast('Eşleşmiş Bluetooth cihazı yok. Önce adaptörü ayarlardan eşleştirin (PIN genelde 1234).', 4500); call('openSettings', 'bt'); return; }
+    menu('OBD adaptörünü seçin', null, list.map(d => [/obd|elm|vlink|vgate|icar|v-link|konnwei/i.test(d.name) ? '🔌' : '📶', d.name + '  ' + d.address, () => { call('obdConnect', d.address); obd = { state: 'connecting', name: d.name }; renderObd(); }]));
+  };
+  $('#o-forget').onclick = () => { call('obdForget'); obd = { state: 'off' }; renderObd(); };
+  $('#c-up').onchange = e => { theme.up = e.target.checked; sendTheme(); };
+
+  // ---- araç sistemi taraması (ambiyans aydınlatma)
+  function loadVehicle() {
+    const v = json(call('vehicle'), {}) || {};
+    const yes = '<b style="color:#2fd189">Var</b>', no = '<b style="color:#ffb020">Yok</b>';
+    kv($('#s-veh'), [['Android Automotive', v.automotive ? yes : no], ['Araç API (Car)', v.carApi ? yes : no], ['Araç servis paketleri', String((v.pkgs || []).length)]].concat((v.pkgs || []).slice(0, 14).map(p => ['•', esc(p)])));
+    $('#s-veh-note').textContent = v.carApi || v.automotive
+      ? 'Araç API’si mevcut: ambiyans/sürüş modu erişimi izinlere bağlı. Bu kartın fotoğrafını gönderin, inceleyelim.'
+      : 'Ambiyans aydınlatma ve sürüş modu aracın kendi sisteminde; Android uygulamalarına açık bir arayüz görünmüyor. Listedeki paketlerin fotoğrafını gönderirseniz bir yol olup olmadığına bakarız.';
+  }
+
+  on('resume', () => { refreshMediaPerm(); ytLabel(); loadApps(); if (page === 'install') refreshInstall(); if (page === 'system') loadSystem(); });
 
   // ---- başlangıç
-  renderTheme(); renderVideos(); showEmpty(); refreshMediaPerm();
+  renderTheme(); renderVideos(); showEmpty(); refreshMediaPerm(); ytLabel(); navUi();
+  if (rt) setTimeout(() => call('route', JSON.stringify(rt)), 800);
   loadApps(); loadDisplays();
   if (!A) toast('Tarayıcı önizlemesi (Android köprüsü yok)');
 })();

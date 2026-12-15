@@ -257,8 +257,11 @@ Chery Tiggo 7 (2026, DMC multimedya) için Android uygulaması (`android/arac`, 
 - **Ana ekran (launcher):** saat, GPS hızı, çalan müzik (Bluetooth/Spotify vb.) kontrolleri, sabitlenmiş uygulamalar, navigasyon kısayolu. Varsayılan ana ekran yapılabilir.
 - **Uygulamalar:** yüklü tüm uygulamalar; uzun basınca sabitle / göstergede aç / bilgi / kaldır.
 - **Video:** USB veya hafızadaki dosyalar ve internet adresleri. Güvenlik için araç hareket halindeyken (GPS > 8 km/s) görüntü gizlenir, ses devam eder.
-- **Gösterge:** Neon, Spor, Klasik, Minimal ve Harita temaları; renk, hız uyarısı, ortada canlı harita (CARTO/OSM). Araç göstergeyi Android'e ikinci ekran olarak açıyorsa tema oraya çizilir ve navigasyon uygulamaları göstergede açılabilir; açmıyorsa Sistem sayfası bunu gösterir.
+- **Gösterge:** solda hız, sağda devir, ortada gidiş yönü yukarı dönen GPS haritası ve dönüş bilgisi. Neon, Spor, Klasik, Minimal ve Harita temaları; renk, hız uyarısı, ortada canlı harita (CARTO/OSM). Araç göstergeyi Android'e ikinci ekran olarak açıyorsa tema oraya çizilir ve navigasyon uygulamaları göstergede açılabilir; açmıyorsa Sistem sayfası bunu gösterir.
+- **Harita (yerleşik navigasyon):** adres arama (OpenStreetMap), rota (OSRM), Türkçe sesli yön tarifi, rotadan çıkınca yeniden hesaplama, Ev/İş ve son gidilenler. Rota göstergedeki haritaya da gider.
+- **YouTube:** araçta YouTube uygulaması varsa o açılır, yoksa uygulama içi YouTube (sürüşte görüntü kapalı, ses açık).
+- **Devir (RPM):** ELM327 Bluetooth OBD adaptörü bağlıysa gerçek devir, hız ve su sıcaklığı; yoksa hızdan tahmini devir.
 - **APK yükle:** USB/indirilenlerden .apk kurulumu (PackageInstaller).
 - **Sistem:** cihaz bilgisi, ekran taraması, izin durumu.
 
-Araç verisi (gerçek hız, devir, sürüş modu) araç API'si açık olmadığından okunmaz; hız GPS'ten gelir.
+Ambiyans aydınlatma ve sürüş modu aracın kendi sisteminde; Sistem sayfası araç API'sinin açık olup olmadığını tarar.

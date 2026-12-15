@@ -45,6 +45,30 @@ final class Bridge {
     @JavascriptInterface public void mediaPermission() { ui(() -> a.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))); }
     @JavascriptInterface public void media(String act) { a.media.control(act); }
 
+    // --- OBD (gerçek devir için ELM327 Bluetooth adaptörü)
+    @JavascriptInterface public String obdDevices() { return a.obd.devices(); }
+    @JavascriptInterface public String obdSaved() { return a.obd.saved(); }
+    @JavascriptInterface public void obdConnect(String addr) { if (a.btReady()) a.obd.connect(addr); }
+    @JavascriptInterface public void obdForget() { a.obd.forget(); }
+    @JavascriptInterface public boolean btPermission() { return a.btReady(); }
+
+    // --- yerleşik uygulamalar (araçta yoksa)
+    @JavascriptInterface public boolean hasApp(String pkg) { try { a.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; } }
+    @JavascriptInterface public void openWeb(String url) { ui(() -> a.startActivity(new Intent(a, WebApp.class).setData(android.net.Uri.parse(url)))); }
+    /** Play Store varsa uygulama sayfasını açar; yoksa false */
+    @JavascriptInterface public boolean store(String pkg) {
+        try { a.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; }
+        catch (Exception e) { return false; }
+    }
+
+    // --- navigasyon
+    /** Rota ana ekrandan göstergeye (ve tersi) gider */
+    @JavascriptInterface public void route(String json) { Hub.emit("route", json == null || json.isEmpty() ? "null" : json); }
+    @JavascriptInterface public void speak(String text) { a.speak(text); }
+
+    // --- araç sistemi taraması (ambiyans aydınlatma, araç API'si var mı?)
+    @JavascriptInterface public String vehicle() { return Vehicle.probe(a); }
+
     // --- sistem
     @JavascriptInterface public void locationPermission() { ui(a::askLocation); }
     @JavascriptInterface public void openSettings(String which) {

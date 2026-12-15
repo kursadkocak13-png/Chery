@@ -20,7 +20,7 @@ final class Hub {
 
     static void emit(String ev, String json) {
         final String data = json == null ? "null" : json;
-        if (ev.equals("drive") || ev.equals("media") || ev.equals("theme")) last.put(ev, data);
+        if (ev.equals("drive") || ev.equals("media") || ev.equals("theme") || ev.equals("obd") || ev.equals("route")) last.put(ev, data);
         final String js = "window.__native&&window.__native.emit('" + ev + "'," + data + ")";
         main.post(() -> { for (WebView w : views) w.evaluateJavascript(js, null); });
     }

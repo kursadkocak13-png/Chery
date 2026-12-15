@@ -28,6 +28,10 @@ public class MainActivity extends Activity {
     Drive drive;
     Cluster cluster;
     MediaWatcher media;
+    Obd obd;
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsOk;
+    static final int REQ_BT = 23;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -37,6 +41,7 @@ public class MainActivity extends Activity {
         drive = new Drive(this);
         cluster = new Cluster(this);
         media = new MediaWatcher(this);
+        obd = new Obd(this);
         web = new WebView(this);
         web.setBackgroundColor(0xFF05070C);
         WebSettings s = web.getSettings();
@@ -52,6 +57,11 @@ public class MainActivity extends Activity {
         web.loadUrl("https://" + Server.HOST + "/index.html");
         askLocation();
         web.postDelayed(() -> cluster.restore(), 1500);
+        if (btReady()) obd.restore();
+        tts = new android.speech.tts.TextToSpeech(this, st -> {
+            ttsOk = st == android.speech.tts.TextToSpeech.SUCCESS;
+            if (ttsOk) tts.setLanguage(new java.util.Locale("tr", "TR"));
+        });
     }
 
     void askLocation() {
@@ -63,7 +73,19 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int rc, String[] p, int[] r) {
         super.onRequestPermissionsResult(rc, p, r);
         if (rc == REQ_PERM && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) drive.start();
+        if (rc == REQ_BT) Hub.emit("btPerm", "true");
     }
+
+    /** Android 12+ için Bluetooth bağlantı izni */
+    boolean btReady() {
+        if (Build.VERSION.SDK_INT < 31) return true;
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) return true;
+        runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, REQ_BT));
+        return false;
+    }
+
+    /** Sesli yön tarifi */
+    void speak(String t) { if (ttsOk && t != null) tts.speak(t, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nav"); }
 
     void pick(int req, String mime, boolean multi) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime);
@@ -116,7 +138,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        drive.stop(); media.stop(); cluster.destroy();
+        drive.stop(); media.stop(); cluster.destroy(); obd.disconnect();
+        if (tts != null) tts.shutdown();
         Hub.remove(web); web.destroy();
         super.onDestroy();
     }
