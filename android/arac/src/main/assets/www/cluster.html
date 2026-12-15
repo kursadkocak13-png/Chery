@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Koçak Drive Gösterge</title>
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+  /* Gösterge ekranı: tuval (kadranlar) + ortada Leaflet harita */
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #fff; font-family: system-ui, Roboto, sans-serif; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+  #map { position: absolute; z-index: 1; background: #0a0d14; overflow: hidden; display: none; }
+  #map.on { display: block; }
+  #map .leaflet-control-attribution { font-size: 9px; background: rgba(0,0,0,.5); color: #778; }
+  #map .leaflet-control-attribution a { color: #889; }
+  #map::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 500; }
+  #map.fade::after { background: radial-gradient(ellipse at center, transparent 55%, #000 100%); }
+  #map .wait { position: absolute; inset: 0; display: grid; place-items: center; z-index: 600; color: #8592a8; font-size: 2.2vh; background: rgba(5,7,12,.7); }
+  .car { width: 0; height: 0; }
+  .car div { width: 34px; height: 34px; margin: -17px 0 0 -17px; transform-origin: 50% 50%; }
+  .car svg { width: 34px; height: 34px; filter: drop-shadow(0 0 6px rgba(0,224,255,.9)); }
+</style>
+</head>
+<body>
+<div id="map"><div class="wait" id="mwait">Konum bekleniyor…</div></div>
+<canvas id="cv"></canvas>
+<script src="lib/leaflet.js"></script>
+<script>
+(() => {
+  'use strict';
+  const qs = new URLSearchParams(location.search);
+  const PREVIEW = qs.has('preview'), TEST = qs.has('test');
+  const cv = document.getElementById('cv'), g = cv.getContext('2d');
+  const mapEl = document.getElementById('map');
+  let W = 0, H = 0, DPR = 1;
+
+  // ---- durum
+  let theme = { theme: 'neon', color: '#00e0ff', map: true, media: true, limitOn: true, limit: 120 };
+  try { const t = JSON.parse(localStorage.getItem('kd.theme')); if (t) Object.assign(theme, t); } catch (e) { }
+  const st = { speed: -1, shown: 0, heading: 0, lat: null, lon: null, gps: false, lastDrive: 0, media: null, trip: 0, maxSp: 0, accel: 0 };
+
+  // ---- yerel olaylar
+  const handlers = {
+    theme(t) { if (t) { Object.assign(theme, t); layout(); } },
+    drive(d) {
+      if (!d) return;
+      const now = Date.now();
+      if (st.lastDrive && d.speed > 0 && st.speed >= 0) st.trip += d.speed * (now - st.lastDrive) / 3600000;
+      if (st.speed >= 0 && d.speed >= 0 && st.lastDrive) st.accel = st.accel * .7 + .3 * ((d.speed - st.speed) / Math.max(.2, (now - st.lastDrive) / 1000));
+      st.speed = d.speed; st.gps = d.gps; st.lastDrive = now;
+      if (d.speed > 3 && d.heading != null) st.heading = d.heading;
+      if (d.speed > st.maxSp) st.maxSp = d.speed;
+      if (d.lat != null && d.lon != null && (d.lat || d.lon)) { st.lat = d.lat; st.lon = d.lon; moveMap(); }
+    },
+    media(m) { st.media = m; }
+  };
+  window.__native = { emit(ev, d) { try { handlers[ev] && handlers[ev](d); } catch (e) { console.error(e); } } };
+
+  // ---- harita
+  let map = null, marker = null, mapRect = null, mapFollow = 0;
+  function ensureMap() {
+    if (map || !window.L) return;
+    map = L.map(mapEl, { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false, boxZoom: false, fadeAnimation: false, zoomSnap: .25 })
+      .setView([41.0082, 28.9784], 15);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: '© OpenStreetMap © CARTO' }).addTo(map);
+    const icon = L.divIcon({ className: 'car', html: '<div id="carico"><svg viewBox="0 0 34 34"><path d="M17 3 L28 30 L17 24 L6 30 Z" fill="' + theme.color + '" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div>' });
+    marker = L.marker([41.0082, 28.9784], { icon, interactive: false }).addTo(map);
+  }
+  function moveMap() {
+    if (!map || st.lat == null) return;
+    document.getElementById('mwait').style.display = 'none';
+    const ll = [st.lat, st.lon];
+    marker.setLatLng(ll);
+    // hıza göre yakınlaştırma: şehir içi yakın, otoyolda uzak
+    const sp = Math.max(0, st.speed);
+    const z = sp > 100 ? 14.5 : sp > 60 ? 15.25 : sp > 25 ? 16 : 16.75;
+    const now = Date.now();
+    if (now - mapFollow > 900 || Math.abs(map.getZoom() - z) > .3) { map.setView(ll, z, { animate: true, duration: .8 }); mapFollow = now; }
+    const ci = document.getElementById('carico'); if (ci) ci.style.transform = 'rotate(' + st.heading + 'deg)';
+  }
+  function placeMap(r, fade) {
+    mapRect = r;
+    const show = !!r && !TEST;
+    mapEl.classList.toggle('on', show);
+    mapEl.classList.toggle('fade', !!fade);
+    if (!show) return;
+    ensureMap();
+    Object.assign(mapEl.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', borderRadius: (r.round || 0) + 'px' });
+    if (map) { map.invalidateSize(false); moveMap(); }
+  }
+
+  // ---- yerleşim
+  let L0 = {};
+  function layout() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    const t = theme.theme, wide = W / H > 1.9;
+    if (t === 'harita') { L0 = { kind: 'map' }; placeMap({ x: 0, y: 0, w: W, h: H }, false); return; }
+    if (t === 'minimal') { L0 = { kind: 'minimal' }; placeMap(theme.map ? { x: W * .5, y: H * .1, w: W * .46, h: H * .8, round: H * .06 } : null, true); return; }
+    // kadranlı temalar
+    const r = Math.min(H * .44, W * (wide ? .17 : .22));
+    const lx = wide ? W * .19 : W * .26, rx = W - lx;
+    L0 = { kind: t, r, lx, rx, cy: H * .52 };
+    const mw = rx - lx - 2 * r - W * .04;
+    placeMap(theme.map && mw > H * .6 ? { x: lx + r + W * .02, y: H * .1, w: mw, h: H * .8, round: H * .08 } : null, true);
+    const ci = document.getElementById('carico'); if (ci) ci.querySelector('path').setAttribute('fill', theme.color);
+  }
+  window.addEventListener('resize', layout);
+
+  // ---- çizim yardımcıları
+  const rad = d => d * Math.PI / 180;
+  const A0 = 135, SW = 270;
+  function font(px, w) { g.font = (w || 600) + ' ' + Math.round(px) + 'px system-ui, Roboto, sans-serif'; }
+  function txt(s, x, y, px, col, w, al) { font(px, w); g.fillStyle = col; g.textAlign = al || 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); }
+  function hexA(h, a) { const n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
+
+  function dial(cx, cy, r, v, max, col, opt) {
+    opt = opt || {};
+    const f = Math.max(0, Math.min(1, v / max));
+    // dış halka
+    g.lineCap = 'round';
+    g.beginPath(); g.arc(cx, cy, r, rad(A0), rad(A0 + SW)); g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = r * .09; g.stroke();
+    // değer yayı (parıltılı)
+    if (f > 0) {
+      const gr = g.createLinearGradient(cx - r, cy, cx + r, cy);
+      gr.addColorStop(0, hexA(col, .35)); gr.addColorStop(1, col);
+      g.save(); g.shadowColor = col; g.shadowBlur = r * .18;
+      g.beginPath(); g.arc(cx, cy, r, rad(A0), rad(A0 + SW * f)); g.strokeStyle = gr; g.lineWidth = r * .09; g.stroke(); g.restore();
+    }
+    // çentikler
+    const step = opt.step || 10, major = opt.major || 20;
+    for (let s = 0; s <= max; s += step) {
+      const a = rad(A0 + SW * s / max), big = s % major === 0;
+      const r1 = r * (big ? .78 : .83), r2 = r * .88;
+      g.beginPath(); g.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+      g.strokeStyle = s <= v ? hexA('#ffffff', big ? .95 : .6) : 'rgba(255,255,255,' + (big ? .45 : .2) + ')'; g.lineWidth = big ? r * .022 : r * .011; g.lineCap = 'butt'; g.stroke();
+      if (big && opt.nums !== false) txt(String(opt.label ? opt.label(s) : s), cx + Math.cos(a) * r * .66, cy + Math.sin(a) * r * .66, r * .095, s <= v ? '#fff' : '#8592a8', 600);
+    }
+    // ibre
+    if (opt.needle) {
+      const a = rad(A0 + SW * f);
+      g.save(); g.shadowColor = col; g.shadowBlur = r * .1;
+      g.beginPath(); g.moveTo(cx + Math.cos(a) * r * .9, cy + Math.sin(a) * r * .9);
+      g.lineTo(cx + Math.cos(a + 1.57) * r * .03, cy + Math.sin(a + 1.57) * r * .03);
+      g.lineTo(cx - Math.cos(a) * r * .12, cy - Math.sin(a) * r * .12);
+      g.lineTo(cx + Math.cos(a - 1.57) * r * .03, cy + Math.sin(a - 1.57) * r * .03);
+      g.closePath(); g.fillStyle = col; g.fill(); g.restore();
+      g.beginPath(); g.arc(cx, cy, r * .06, 0, 7); g.fillStyle = '#1d2533'; g.fill(); g.strokeStyle = col; g.lineWidth = 2; g.stroke();
+    }
+  }
+
+  function compass(cx, cy, r, hd, col) {
+    g.beginPath(); g.arc(cx, cy, r, 0, 7); g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = r * .05; g.stroke();
+    const names = ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'];
+    for (let i = 0; i < 72; i++) {
+      const a = rad(i * 5 - hd - 90), big = i % 9 === 0;
+      const r1 = r * (big ? .8 : .88);
+      g.beginPath(); g.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.lineTo(cx + Math.cos(a) * r * .94, cy + Math.sin(a) * r * .94);
+      g.strokeStyle = big ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.25)'; g.lineWidth = big ? 2.5 : 1; g.stroke();
+      if (big) txt(names[i / 9], cx + Math.cos(a) * r * .66, cy + Math.sin(a) * r * .66, r * (i === 0 ? .16 : .11), i === 0 ? '#ff3d5a' : '#cfd8e8', 700);
+    }
+    // sabit yön oku
+    g.beginPath(); g.moveTo(cx, cy - r * 1.02); g.lineTo(cx - r * .07, cy - r * 1.14); g.lineTo(cx + r * .07, cy - r * 1.14); g.closePath(); g.fillStyle = col; g.fill();
+    txt(Math.round(hd) + '°', cx, cy, r * .2, '#fff', 300);
+  }
+
+  function clock() { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function cut(s, px, maxW) { font(px, 600); if (g.measureText(s).width <= maxW) return s; while (s.length > 1 && g.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; }
+
+  function mediaLine(x, y, maxW, px, al) {
+    const m = st.media;
+    if (!theme.media || !m || !m.title) return;
+    g.textAlign = al || 'center';
+    txt((m.playing ? '♪ ' : '❚❚ ') + cut(m.title, px, maxW), x, y, px, '#eaf2ff', 600, al);
+    if (m.artist) txt(cut(m.artist, px * .8, maxW), x, y + px * 1.25, px * .8, '#8592a8', 500, al);
+  }
+
+  function overLimit() { return theme.limitOn && st.speed > theme.limit; }
+  function noSpeed() { return st.speed < 0 && !st.demoOn; }
+  function speedVal() { return noSpeed() ? 0 : st.shown; }
+  function gpsBadge(x, y, px, al) { if (noSpeed()) txt('GPS bekleniyor', x, y, px, '#ffb020', 600, al); }
+
+  // ---- temalar
+  function drawDials(sport, classic) {
+    const { r, lx, rx, cy } = L0;
+    let col = sport ? '#ff2d4a' : theme.color;
+    const lim = overLimit();
+    if (lim && Math.floor(Date.now() / 400) % 2) col = '#ff3030';
+    const max = sport ? 240 : 220;
+    // sol: hız
+    dial(lx, cy, r, speedVal(), max, col, { needle: sport || classic, major: 20 });
+    txt(noSpeed() ? '--' : String(Math.round(st.shown)), lx, cy + (sport || classic ? r * .32 : 0), r * (sport || classic ? .3 : .5), '#fff', sport ? 800 : 200);
+    txt('km/h', lx, cy + (sport || classic ? r * .55 : r * .36), r * .1, '#8592a8', 600);
+    gpsBadge(lx, cy + r * .75, r * .085);
+    if (lim) txt('HIZ SINIRI ' + theme.limit, lx, cy - r * 1.07 < 0 ? cy + r * .95 : cy + r * .95, r * .09, '#ff3030', 800);
+    // sağ
+    if (classic) {
+      compass(rx, cy, r * .86, st.heading, col);
+      txt(clock(), rx, cy + r * 1.02 > H ? H - r * .1 : cy + r * 1.0, r * .1, '#cfd8e8', 600);
+    } else if (sport) {
+      // ivme göstergesi (G hissi) ve tur bilgisi
+      const a = Math.max(-1, Math.min(1, st.accel / 8));
+      dial(rx, cy, r * .9, (a + 1) * 50, 100, a >= 0 ? '#ff2d4a' : '#00e0ff', { nums: false, step: 10, major: 50 });
+      txt(a >= 0 ? 'HIZLANMA' : 'YAVAŞLAMA', rx, cy - r * .2, r * .09, '#8592a8', 700);
+      txt(clock(), rx, cy + r * .1, r * .28, '#fff', 800);
+      txt('MAKS ' + Math.round(st.maxSp) + ' · ' + st.trip.toFixed(1) + ' km', rx, cy + r * .45, r * .09, '#cfd8e8', 600);
+      mediaLine(rx, cy + r * .75, r * 1.5, r * .085);
+    } else {
+      // neon: sağ bilgi paneli
+      txt(clock(), rx, cy - r * .45, r * .42, '#fff', 200);
+      const names = ['Kuzey', 'Kuzeydoğu', 'Doğu', 'Güneydoğu', 'Güney', 'Güneybatı', 'Batı', 'Kuzeybatı'];
+      txt('➤ ' + names[Math.round(st.heading / 45) % 8], rx, cy + r * .02, r * .12, col, 600);
+      txt('Yolculuk ' + st.trip.toFixed(1) + ' km', rx, cy + r * .25, r * .09, '#8592a8', 500);
+      mediaLine(rx, cy + r * .55, r * 1.7, r * .1);
+    }
+    if (!mapRect) {
+      // harita kapalıysa ortada medya ve saat
+      const mx = W / 2;
+      if (classic || sport) mediaLine(mx, cy - r * .1, (rx - lx) - 2.4 * r, r * .12);
+      else txt('KOÇAK DRIVE', mx, cy, r * .1, 'rgba(255,255,255,.15)', 800);
+    } else if (classic) mediaLine(W / 2, H * .06 > 20 ? H - H * .05 : H - 14, mapRect.w * .9, r * .075);
+  }
+
+  function drawMinimal() {
+    const lim = overLimit();
+    const col = lim ? '#ff3030' : theme.color;
+    const x = mapRect ? W * .25 : W * .5, s = H * .5;
+    txt(noSpeed() ? '--' : String(Math.round(st.shown)), x, H * .45, s, lim && Math.floor(Date.now() / 400) % 2 ? '#ff3030' : '#fff', 200);
+    txt('km/h', x, H * .74, H * .07, '#8592a8', 600);
+    // ince hız çubuğu
+    const bw = (mapRect ? W * .38 : W * .5), bx = x - bw / 2, by = H * .84;
+    g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(bx, by, bw, H * .012);
+    g.save(); g.shadowColor = col; g.shadowBlur = 14; g.fillStyle = col; g.fillRect(bx, by, bw * Math.min(1, speedVal() / 200), H * .012); g.restore();
+    txt(clock(), mapRect ? W * .04 : W * .05, H * .1, H * .08, '#cfd8e8', 600, 'left');
+    gpsBadge(x, H * .93, H * .045);
+    mediaLine(mapRect ? W * .96 : W * .95, H * .1, W * .3, H * .05, 'right');
+  }
+
+  function drawMapOverlay() {
+    const lim = overLimit(), r = H * .17;
+    const cx = r * 1.25, cy = H - r * 1.25;
+    g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = 'rgba(5,7,12,.85)'; g.fill();
+    g.lineWidth = r * .1; g.strokeStyle = lim ? '#ff3030' : theme.color; g.stroke();
+    txt(noSpeed() ? '--' : String(Math.round(st.shown)), cx, cy - r * .08, r * .75, '#fff', 700);
+    txt('km/h', cx, cy + r * .5, r * .2, '#8592a8', 600);
+    // sağ üst: saat ve medya
+    g.fillStyle = 'rgba(5,7,12,.75)';
+    const bw = W * .26, bh = H * .2;
+    g.beginPath(); if (g.roundRect) g.roundRect(W - bw - H * .04, H * .04, bw, bh, H * .03); else g.rect(W - bw - H * .04, H * .04, bw, bh); g.fill();
+    txt(clock(), W - bw / 2 - H * .04, H * .04 + bh * .35, bh * .38, '#fff', 300);
+    if (theme.media && st.media && st.media.title) txt(cut(st.media.title, bh * .17, bw * .9), W - bw / 2 - H * .04, H * .04 + bh * .75, bh * .17, '#cfd8e8', 600);
+    if (noSpeed()) txt('GPS bekleniyor', cx, cy - r * 1.25, H * .04, '#ffb020', 600);
+  }
+
+  function drawTest(t) {
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    const c = 'hsl(' + (t / 20 % 360) + ',100%,55%)';
+    g.strokeStyle = c; g.lineWidth = 8; g.strokeRect(4, 4, W - 8, H - 8);
+    txt('KOÇAK DRIVE — GÖSTERGE TESTİ', W / 2, H * .38, H * .1, c, 800);
+    txt(W + ' × ' + H + ' piksel · ' + clock(), W / 2, H * .55, H * .07, '#fff', 500);
+    txt('Bu yazıyı görüyorsanız göstergeye çizebiliyoruz. Ana ekrandan “Temayı burada aç”a basın.', W / 2, H * .7, H * .045, '#8592a8', 500);
+  }
+
+  // ---- döngü
+  let last = performance.now();
+  function frame(t) {
+    const dt = Math.min(.1, (t - last) / 1000); last = t;
+    // önizlemede GPS yoksa tanıtım amaçlı hız salınımı
+    if ((PREVIEW || TEST) && (!st.lastDrive || Date.now() - st.lastDrive > 5000) && st.speed < 1) {
+      st.demo = (st.demo || 0) + dt;
+      const v = 70 + 55 * Math.sin(st.demo * .45);
+      st.shown = v; st.heading = (st.demo * 12) % 360; st.demoOn = true;
+    } else {
+      st.demoOn = false;
+      const target = Math.max(0, st.speed);
+      st.shown += (target - st.shown) * Math.min(1, dt * 4);
+    }
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.clearRect(0, 0, W, H);
+    if (TEST) drawTest(t);
+    else if (L0.kind === 'map') drawMapOverlay();
+    else if (L0.kind === 'minimal') drawMinimal();
+    else {
+      if (!mapRect || L0.kind !== 'map') { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); if (mapRect) g.clearRect(mapRect.x, mapRect.y, mapRect.w, mapRect.h); }
+      drawDials(L0.kind === 'spor', L0.kind === 'klasik');
+    }
+    requestAnimationFrame(frame);
+  }
+  layout();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

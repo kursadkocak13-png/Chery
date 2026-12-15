@@ -249,3 +249,16 @@ Android derlemesi, depo kökündeki web dosyalarını otomatik olarak APK'ya kop
   - En iyi anlar müziğin vuruşlarına göre kesilir.
   - Dört stil vardır: Dinamik, Sinematik, Vlog ve Hikâye.
   - Bu bulut tabanlı bir dil modeli değildir; telefonda çalışan algoritmik bir analizdir.
+
+## Koçak Drive – araç ana ekranı, gösterge temaları, video ve APK yükleyici
+
+Chery Tiggo 7 (2026, DMC multimedya) için Android uygulaması (`android/arac`, paket `com.kocak.drive`).
+
+- **Ana ekran (launcher):** saat, GPS hızı, çalan müzik (Bluetooth/Spotify vb.) kontrolleri, sabitlenmiş uygulamalar, navigasyon kısayolu. Varsayılan ana ekran yapılabilir.
+- **Uygulamalar:** yüklü tüm uygulamalar; uzun basınca sabitle / göstergede aç / bilgi / kaldır.
+- **Video:** USB veya hafızadaki dosyalar ve internet adresleri. Güvenlik için araç hareket halindeyken (GPS > 8 km/s) görüntü gizlenir, ses devam eder.
+- **Gösterge:** Neon, Spor, Klasik, Minimal ve Harita temaları; renk, hız uyarısı, ortada canlı harita (CARTO/OSM). Araç göstergeyi Android'e ikinci ekran olarak açıyorsa tema oraya çizilir ve navigasyon uygulamaları göstergede açılabilir; açmıyorsa Sistem sayfası bunu gösterir.
+- **APK yükle:** USB/indirilenlerden .apk kurulumu (PackageInstaller).
+- **Sistem:** cihaz bilgisi, ekran taraması, izin durumu.
+
+Araç verisi (gerçek hız, devir, sürüş modu) araç API'si açık olmadığından okunmaz; hız GPS'ten gelir.

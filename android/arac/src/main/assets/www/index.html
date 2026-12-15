@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Koçak Drive</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <nav id="rail">
+    <div class="logo">K<b>D</b></div>
+    <button data-p="home" class="on"><i>⌂</i><span>Ana ekran</span></button>
+    <button data-p="apps"><i>▦</i><span>Uygulamalar</span></button>
+    <button data-p="video"><i>▶</i><span>Video</span></button>
+    <button data-p="cluster"><i>◐</i><span>Gösterge</span></button>
+    <button data-p="install"><i>⇩</i><span>APK yükle</span></button>
+    <button data-p="system"><i>⚙</i><span>Sistem</span></button>
+  </nav>
+  <main>
+    <section class="page on" id="p-home">
+      <div class="home">
+        <div class="card clock-card">
+          <div id="h-time" class="big-time">--:--</div>
+          <div id="h-date" class="mut"></div>
+          <div class="speed-row"><span id="h-speed">--</span><small>km/h</small><span id="h-gps" class="pill">GPS bekleniyor</span></div>
+        </div>
+        <div class="card np" id="h-np">
+          <div class="art" id="np-art">♪</div>
+          <div class="np-t"><div class="mut small" id="np-app">Medya</div><b id="np-title">Çalan bir şey yok</b><div class="mut" id="np-artist"></div>
+            <div class="np-c"><button data-m="prev">⏮</button><button data-m="play" id="np-play" class="pri">▶</button><button data-m="next">⏭</button></div>
+            <button class="btn sm ghost hide" id="np-perm">Telefondaki/Bluetooth müziği göstermek için izin ver</button>
+          </div>
+        </div>
+        <div class="quick">
+          <button class="q" id="q-nav"><i>🧭</i><b>Navigasyon</b><span id="q-nav-s">Uygulama seçin</span></button>
+          <button class="q" data-go="video"><i>🎬</i><b>Video</b><span>USB ve internet</span></button>
+          <button class="q" data-go="cluster"><i>🛞</i><b>Gösterge</b><span id="q-cl-s">Temalar ve harita</span></button>
+          <button class="q" data-go="apps"><i>▦</i><b>Uygulamalar</b><span id="q-apps-s"></span></button>
+        </div>
+      </div>
+      <div class="dock" id="dock"></div>
+    </section>
+
+    <section class="page" id="p-apps">
+      <div class="bar"><h2>Uygulamalar</h2><input type="text" id="a-q" placeholder="Ara…"><label class="chk"><input type="checkbox" id="a-sys"> Sistem uygulamaları</label></div>
+      <div class="grid" id="a-grid"></div>
+      <p class="mut small">İpucu: Bir uygulamaya <b>uzun basın</b> → ana ekrana sabitle, <b>göstergede aç</b>, bilgi, kaldır.</p>
+    </section>
+
+    <section class="page" id="p-video">
+      <div class="vwrap">
+        <div class="player" id="v-player">
+          <video id="v-el" playsinline controls></video>
+          <div class="lock hide" id="v-lock"><div><div style="font-size:54px">🚗</div><b>Sürüş sırasında görüntü kapalı</b><p>Güvenliğiniz için araç hareket halindeyken video gösterilmez; ses devam eder. Durduğunuzda görüntü geri gelir.</p></div></div>
+          <div class="empty" id="v-empty"><div style="font-size:54px">🎬</div><b>Video seçin</b><p class="mut">USB bellek, telefon hafızası veya internet bağlantısı (MP4, MKV, M3U8 canlı yayın…)</p></div>
+        </div>
+        <aside class="vside">
+          <div class="btns"><button class="btn pri" id="v-pick">📁 Dosyadan ekle</button></div>
+          <div class="row"><input type="text" id="v-url" placeholder="Video / canlı yayın adresi (https://…)"><button class="btn" id="v-url-go">Aç</button></div>
+          <div class="list" id="v-list"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="page" id="p-cluster">
+      <div class="cl">
+        <div>
+          <h2>Gösterge (kadran)</h2>
+          <p class="mut small" id="c-hint"></p>
+          <div class="list" id="c-displays"></div>
+          <h3>Tema</h3>
+          <div class="themes" id="c-themes"></div>
+          <h3>Renk</h3>
+          <div class="colors" id="c-colors"></div>
+          <h3>Seçenekler</h3>
+          <label class="chk"><input type="checkbox" id="c-map" checked> Ortada harita göster (internet gerekir)</label>
+          <label class="chk"><input type="checkbox" id="c-media" checked> Çalan şarkıyı göster</label>
+          <label class="chk"><input type="checkbox" id="c-limit" checked> Hız uyarısı</label>
+          <div class="row" style="margin-top:6px"><span class="mut small">Uyarı hızı</span><input type="range" id="c-lim" min="30" max="160" step="10" value="120"><b id="c-lim-v">120</b></div>
+        </div>
+        <div class="prev-wrap"><div class="mut small">Önizleme</div><iframe id="c-prev" src="cluster.html?preview=1"></iframe></div>
+      </div>
+    </section>
+
+    <section class="page" id="p-install">
+      <h2>APK yükle</h2>
+      <p class="mut">Aracınıza istediğiniz uygulamayı kurun: USB belleğe kopyaladığınız ya da araç tarayıcısıyla indirdiğiniz <b>.apk</b> dosyasını seçin.</p>
+      <div class="card"><div class="row between"><div><b>Bilinmeyen kaynaklardan yükleme izni</b><div class="mut small" id="i-perm-s"></div></div><button class="btn" id="i-perm">İzin ver</button></div></div>
+      <button class="btn pri big" id="i-pick">⇩ APK dosyası seç ve kur</button>
+      <div class="list" id="i-log"></div>
+      <div class="card note"><b>Nereden APK bulunur?</b><br>Uygulamanın resmi sitesi veya güvenilir arşivler (APKMirror gibi) — bilgisayarda indirip USB belleğe atın. Araç işlemcisi için genelde <b id="i-abi">arm64-v8a</b> sürümünü seçin. Tanımadığınız kaynaklardan APK kurmayın.</div>
+    </section>
+
+    <section class="page" id="p-system">
+      <h2>Sistem</h2>
+      <div class="cols">
+        <div class="card"><h3>Cihaz</h3><div id="s-dev" class="kv"></div></div>
+        <div class="card"><h3>Ekranlar</h3><div id="s-disp" class="kv"></div><p class="mut small" id="s-disp-note"></p></div>
+        <div class="card"><h3>İzinler ve ayarlar</h3><div id="s-perm" class="kv"></div>
+          <div class="btns" style="margin-top:10px">
+            <button class="btn" data-set="home">Varsayılan ana ekran</button><button class="btn" data-set="wifi">Wi-Fi</button><button class="btn" data-set="bt">Bluetooth</button><button class="btn" data-set="all">Ayarlar</button>
+          </div></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="menu" class="hide"></div>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
