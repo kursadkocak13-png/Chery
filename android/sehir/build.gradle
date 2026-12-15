@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.kokpit.sehir'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.kokpit.sehir'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main.assets.srcDirs += layout.buildDirectory.dir('generated/webassets').get().asFile
+    }
+}
+
+// Oyun (depo kökündeki sehir/ klasörü) derleme sırasında APK'ya kopyalanır.
+def copyWebAssets = tasks.register('copyWebAssets', Copy) {
+    from(rootProject.file('../sehir')) {
+        include '*.html', '*.css', 'js/**', 'vendor/**'
+    }
+    into layout.buildDirectory.dir('generated/webassets/www')
+}
+tasks.named('preBuild') { dependsOn copyWebAssets }

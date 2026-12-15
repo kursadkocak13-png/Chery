@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Uyarlanabilir ikon için v26 klasörü bilerek kullanılıyor -->
+    <issue id="ObsoleteSdkInt" severity="ignore" />
+</lint>

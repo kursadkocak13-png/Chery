@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1424">
+  <title>Liman Şehri</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="touch-zone"></div>
+  <div id="joy-base"><div id="joy-knob"></div></div>
+
+  <!-- Gösterge paneli -->
+  <div class="hud ui">
+    <div class="tr">
+      <div id="money">$0</div>
+      <div id="stars" aria-label="Aranma seviyesi"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="hp"><div id="hp-bar"></div></div>
+    </div>
+    <canvas id="map" aria-label="Mini harita"></canvas>
+    <div id="speed" hidden>0 <small>km/sa</small><span id="car-name"></span></div>
+    <div id="objective" hidden></div>
+    <div id="timer" hidden></div>
+    <div id="hint" hidden></div>
+    <div id="notify"></div>
+    <div id="big"></div>
+    <button id="b-pause" class="ui icon" type="button" aria-label="Duraklat">❚❚</button>
+  </div>
+  <div id="hurt"></div>
+  <div id="bust"><span>YAKALANIYORSUN!</span></div>
+
+  <!-- Dokunmatik düğmeler -->
+  <div class="pad ui">
+    <button id="b-enter" class="btn" type="button"><span class="foot">Bin</span><span class="car">İn</span></button>
+    <button id="b-punch" class="btn foot-only" type="button">Vur</button>
+    <button id="b-sprint" class="btn foot-only" type="button">Koş</button>
+    <button id="b-horn" class="btn car-only small" type="button">Korna</button>
+    <button id="b-hand" class="btn car-only" type="button">El<br>freni</button>
+    <button id="b-brake" class="btn car-only" type="button">Fren</button>
+    <button id="b-gas" class="btn car-only big" type="button">Gaz</button>
+  </div>
+
+  <!-- Diyalog -->
+  <div id="dialog" class="ui" hidden>
+    <b id="dialog-name"></b>
+    <p id="dialog-text"></p>
+    <small>Devam etmek için dokun</small>
+  </div>
+
+  <!-- Duraklat menüsü -->
+  <div id="menu" class="overlay ui" hidden>
+    <div class="panel">
+      <h2>Duraklatıldı</h2>
+      <button id="m-resume" class="mbtn primary" type="button">Devam et</button>
+      <button id="m-quality" class="mbtn" type="button">Grafik</button>
+      <button id="m-sound" class="mbtn" type="button">Ses</button>
+      <details>
+        <summary>Kontroller</summary>
+        <p class="touch-only">Sol taraf: joystick (yürü / direksiyon) · Sağ tarafı kaydır: kamera · Araçta Gaz, Fren, El freni · Bin/İn ile araca bin.</p>
+        <p class="key-only">WASD / oklar: hareket · Fare: kamera · E: bin/in · Shift: koş · Boşluk: el freni · Sol tık / J: yumruk · H: korna (taksideyken taksicilik) · C: kamerayı ortala · Esc: menü</p>
+        <p>Harita: <b>K</b>, <b>S</b>, <b>D</b> görev verenler · <b>B</b> boyahane (tamir + polis izini sil) · <b>H</b> hastane · <b>P</b> polis · <b>$</b> para</p>
+      </details>
+      <p id="m-stats" class="muted"></p>
+      <button id="m-reset" class="link" type="button">İlerlemeyi sıfırla</button>
+    </div>
+  </div>
+
+  <!-- Başlık ekranı -->
+  <div id="title" class="overlay ui">
+    <div class="panel title-panel">
+      <h1>LİMAN ŞEHRİ</h1>
+      <p class="tag">Açık dünya · Sürüş · Kovalamaca</p>
+      <button id="btn-play" class="mbtn primary big" type="button">OYNA</button>
+      <p class="muted touch-only">En iyi deneyim için telefonu yatay tutun.</p>
+      <p class="muted key-only">WASD + fare · E ile araca bin · Esc menü</p>
+    </div>
+  </div>
+  <div id="loading" class="overlay"><div class="panel"><b>Şehir kuruluyor…</b></div></div>
+  <div id="rotate" class="overlay"><div class="panel"><b>Telefonu yatay çevirin</b><p class="muted">Oyun yatay ekranda oynanır.</p></div></div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/hud.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

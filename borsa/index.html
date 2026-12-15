@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>Borsa Asistanı</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 4 8-8v4h2V4h-8v2h4l-6.6 6.6-4-4L1.6 15.6z"/></svg>Borsa Asistanı</h1>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="analiz" aria-selected="true">Analiz</button>
+      <button role="tab" data-tab="tarama">Tarama</button>
+      <button role="tab" data-tab="hesap">Hesapla</button>
+      <button role="tab" data-tab="gunluk">Günlük</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ================= ANALİZ ================= -->
+    <section id="tab-analiz" class="tab">
+      <form id="sym-form" class="card row-form">
+        <input id="sym" type="text" placeholder="Hisse kodu (ör. THYAO)" autocomplete="off" autocapitalize="characters" spellcheck="false" list="sym-list">
+        <datalist id="sym-list"></datalist>
+        <select id="range" aria-label="Dönem">
+          <option value="2y">2 yıl</option>
+          <option value="5y" selected>5 yıl</option>
+          <option value="10y">10 yıl</option>
+          <option value="max">Tümü</option>
+        </select>
+        <button class="primary" type="submit">Getir</button>
+        <label class="ghost file">CSV aç<input id="csv" type="file" accept=".csv,text/csv,text/plain" hidden></label>
+      </form>
+      <p id="a-status" class="status" role="status"></p>
+
+      <div id="a-result" hidden>
+        <div id="signal" class="card signal">
+          <div class="sig-head"><b id="sig-sym"></b><span id="sig-badge" class="badge"></span><span id="sig-price" class="price"></span></div>
+          <p id="sig-text"></p>
+          <div id="sig-plan" class="plan" hidden>
+            <div><small>Giriş (yaklaşık)</small><b id="sp-entry"></b></div>
+            <div><small>Stop</small><b id="sp-stop" class="neg"></b></div>
+            <div><small>Hedef (<span id="sp-r"></span>R)</small><b id="sp-target" class="pos"></b></div>
+            <div><small>Lot</small><b id="sp-lot"></b></div>
+            <div><small>Risk</small><b id="sp-risk"></b></div>
+          </div>
+          <p id="sig-open" class="hint"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Grafik</h2>
+            <div class="zoom"><button id="z-out" class="ghost small" type="button" aria-label="Uzaklaştır">−</button><button id="z-in" class="ghost small" type="button" aria-label="Yakınlaştır">+</button></div>
+          </div>
+          <canvas id="chart" class="chart"></canvas>
+          <p class="hint tiny">Kaydırarak geçmişe gidin, iki parmakla yakınlaştırın. ▲ alış, ▼ satış; yeşil/kırmızı alan kârlı/zararlı işlem.</p>
+        </div>
+
+        <div class="card">
+          <h2>Geriye dönük test <small id="bt-period" class="muted"></small></h2>
+          <div id="stats" class="stats"></div>
+          <canvas id="equity" class="equity"></canvas>
+          <p class="hint tiny"><span class="key acc"></span>Strateji sermayesi <span class="key gray"></span>Al-tut (hisseyi alıp beklemek)</p>
+          <details class="trades">
+            <summary>İşlemler (<span id="tr-count">0</span>)</summary>
+            <div class="table-wrap"><table id="tr-table"><thead><tr><th>Giriş</th><th>Çıkış</th><th>Gün</th><th>Alış</th><th>Satış</th><th>R</th><th>Kâr/Zarar</th><th>Neden</th></tr></thead><tbody></tbody></table></div>
+          </details>
+        </div>
+      </div>
+
+      <details class="card settings" id="settings">
+        <summary>Strateji ayarları</summary>
+        <p class="hint">Trendde geri çekilme: fiyat EMA<span class="v-trend">200</span> üstünde ve yükselirken EMA<span class="v-fast">20</span>'ye geri çekilir; yükselen bir mumla tekrar yukarı dönünce ertesi gün alınır. Stop son dibin altında; kârın bir kısmı hedefte alınır, kalanı trend bozulunca satılır.</p>
+        <div class="grid">
+          <label>Sermaye (₺)<input data-p="capital" type="number" min="1000" step="1000"></label>
+          <label>İşlem başına risk (%)<input data-p="riskPct" type="number" min="0.1" max="5" step="0.1"></label>
+          <label>Trend ortalaması (EMA)<input data-p="trendLen" type="number" min="50" max="300" step="10"></label>
+          <label>Hızlı ortalama (EMA)<input data-p="fastLen" type="number" min="5" max="50" step="1"></label>
+          <label>Yavaş ortalama (EMA)<input data-p="slowLen" type="number" min="20" max="150" step="5"></label>
+          <label>En geniş stop (ATR)<input data-p="atrMult" type="number" min="1" max="5" step="0.5"></label>
+          <label>Kâr hedefi (R)<input data-p="targetR" type="number" min="1" max="5" step="0.5"></label>
+          <label>Hedefte satılan (%)<input data-p="partial" type="number" min="0" max="100" step="10"></label>
+          <label>Komisyon (% / işlem)<input data-p="commission" type="number" min="0" max="1" step="0.01"></label>
+        </div>
+        <button id="p-reset" class="link" type="button">Varsayılan ayarlara dön</button>
+      </details>
+    </section>
+
+    <!-- ================= TARAMA ================= -->
+    <section id="tab-tarama" class="tab" hidden>
+      <div class="card">
+        <h2>Bugünkü kurulumlar</h2>
+        <p class="hint">Listedeki hisselerin son kapanışına göre stratejinin durumu. <b>Kurulum</b> olanlarda bir sonraki seansın açılışında giriş düşünülür. Veri gecikmeli olabilir; işlemden önce grafiği kontrol edin.</p>
+        <label class="field">İzleme listesi (virgülle ayırın)<textarea id="watch" rows="3" spellcheck="false"></textarea></label>
+        <div class="row">
+          <button id="scan" class="primary" type="button">Taramayı başlat</button>
+          <button id="watch-reset" class="link" type="button">BIST 30 listesine dön</button>
+          <span id="scan-status" class="status inline" role="status"></span>
+        </div>
+        <div class="table-wrap"><table id="scan-table" hidden><thead><tr><th>Hisse</th><th>Durum</th><th>Kapanış</th><th>EMA20'ye</th><th>Stop</th><th>Lot</th><th title="Son 5 yılda stratejinin sonucu">5 yıl</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- ================= HESAPLA ================= -->
+    <section id="tab-hesap" class="tab" hidden>
+      <div class="card">
+        <h2>Pozisyon büyüklüğü</h2>
+        <p class="hint">Stop olursanız sermayenizin yalnızca seçtiğiniz yüzdesini kaybedecek kadar lot alın.</p>
+        <div class="grid">
+          <label>Sermaye (₺)<input id="c-cap" type="number" min="0" step="1000" inputmode="decimal"></label>
+          <label>Risk (%)<input id="c-risk" type="number" min="0.1" max="10" step="0.1" inputmode="decimal"></label>
+          <label>Giriş fiyatı<input id="c-entry" type="number" min="0" step="0.01" inputmode="decimal"></label>
+          <label>Stop fiyatı<input id="c-stop" type="number" min="0" step="0.01" inputmode="decimal"></label>
+          <label>Komisyon (%)<input id="c-fee" type="number" min="0" max="1" step="0.01" inputmode="decimal"></label>
+        </div>
+        <div id="c-out" class="calc-out"></div>
+      </div>
+    </section>
+
+    <!-- ================= GÜNLÜK ================= -->
+    <section id="tab-gunluk" class="tab" hidden>
+      <div class="card">
+        <h2>İşlem günlüğü</h2>
+        <div id="j-stats" class="stats"></div>
+      </div>
+      <form id="j-form" class="card">
+        <h2>Yeni işlem</h2>
+        <div class="grid">
+          <label>Hisse<input id="j-sym" type="text" required autocapitalize="characters" list="sym-list"></label>
+          <label>Alış tarihi<input id="j-date" type="date" required></label>
+          <label>Lot<input id="j-qty" type="number" min="1" step="1" required inputmode="numeric"></label>
+          <label>Alış fiyatı<input id="j-entry" type="number" min="0" step="0.01" required inputmode="decimal"></label>
+          <label>Stop<input id="j-stop" type="number" min="0" step="0.01" required inputmode="decimal"></label>
+          <label>Not (neden aldım?)<input id="j-note" type="text" placeholder="ör. EMA20 geri çekilme, hacimli dönüş"></label>
+        </div>
+        <button class="primary" type="submit">Günlüğe ekle</button>
+      </form>
+      <div class="card">
+        <div class="card-head"><h2>İşlemler</h2><button id="j-export" class="ghost small" type="button">CSV olarak kaydet</button></div>
+        <ul id="j-list" class="j-list"></ul>
+        <p id="j-empty" class="hint">Henüz işlem yok. Gerçek ya da sanal (kâğıt üzerinde) işlemlerinizi buraya yazın; kurallara uyup uymadığınızı görmenin en iyi yolu budur.</p>
+      </div>
+    </section>
+
+    <p class="disclaimer">Bu uygulama eğitim ve araştırma amaçlıdır; yatırım tavsiyesi değildir. Geçmiş sonuçlar gelecekte aynı şekilde gerçekleşmeyebilir. Veriler Yahoo Finance'ten gelir ve gecikmeli/hatalı olabilir. İşlemlerinizi yalnızca SPK lisanslı aracı kurumlar üzerinden yapın.</p>
+  </main>
+
+  <script src="js/data.js"></script>
+  <script src="js/strategy.js"></script>
+  <script src="js/chart.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

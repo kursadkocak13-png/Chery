@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Koçak Edits</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 9h2v6H5zM8 6h2v12H8z" fill="currentColor"/><path d="M11 11.2 16.5 6H19v1.2l-5.6 5.4z" fill="url(#lg1)"/><path d="m13.4 11.4 5.6 5.4V18h-2.5L11 12.8z" fill="url(#lg2)"/><defs><linearGradient id="lg1" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8B5CF6"/><stop offset="1" stop-color="#FF7A1A"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B5CF6"/><stop offset="1" stop-color="#FF3D7F"/></linearGradient></defs></svg></span>
+      <span class="title">Koçak <b>Edits</b></span>
+    </div>
+    <button id="topAuto" class="autocut-chip" title="Auto Cut — yapay zekâ ile otomatik video">
+      <svg viewBox="0 0 24 24"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z" fill="currentColor"/></svg>
+      Auto Cut
+    </button>
+  </header>
+
+  <main id="views">
+    <section class="view" id="v-separate"></section>
+    <section class="view" id="v-studio"></section>
+    <section class="view" id="v-record"></section>
+    <section class="view" id="v-video"></section>
+  </main>
+
+  <nav id="tabs">
+    <button data-tab="separate"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm-7 9h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.9V21h-2v-2.1A7 7 0 0 1 5 12z" fill="currentColor"/></svg><span>Ses Ayır</span></button>
+    <button data-tab="studio"><svg viewBox="0 0 24 24"><path d="M3 10h2v4H3zm4-4h2v12H7zm4-3h2v18h-2zm4 5h2v8h-2zm4 3h2v2h-2z" fill="currentColor"/></svg><span>Stüdyo</span></button>
+    <button data-tab="record"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Kayıt</span></button>
+    <button data-tab="video"><svg viewBox="0 0 24 24"><path d="M4 5h12a2 2 0 0 1 2 2v2.5l4-2.5v10l-4-2.5V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="currentColor"/></svg><span>Video</span></button>
+  </nav>
+</div>
+
+<div id="sheets"></div>
+<div id="toast"></div>
+
+<script src="js/core.js"></script>
+<script src="js/wave.js"></script>
+<script src="js/separate.js"></script>
+<script src="js/studio.js"></script>
+<script src="js/record.js"></script>
+<script src="js/preview.js"></script>
+<script src="js/video.js"></script>
+<script src="js/autocut.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

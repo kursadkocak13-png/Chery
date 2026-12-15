@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14111f">
+  <title>İçerik Koçu</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1><span class="logo" aria-hidden="true">✦</span> İçerik Koçu</h1>
+    <button id="btn-settings" class="icon" type="button" aria-label="Ayarlar ve profil">
+      <svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.3 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.3-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <!-- ================= KOÇ ================= -->
+    <section id="tab-coach" class="tab">
+      <div id="onboard" class="card accent" hidden>
+        <b>Hoş geldin!</b>
+        <p>Koçun sana özel tavsiye verebilmesi için önce profilini doldur ve Claude API anahtarını gir.</p>
+        <button class="primary" type="button" data-open-settings>Profili doldur</button>
+      </div>
+      <div id="chat" class="chat" aria-live="polite"></div>
+      <div class="chips" id="chips">
+        <button type="button">Bu hafta ne paylaşmalıyım?</button>
+        <button type="button">Hesabım neden büyümüyor?</button>
+        <button type="button">Nişim için 5 güçlü kanca (hook) yaz</button>
+        <button type="button">Profil açıklamamı (bio) iyileştir</button>
+        <button type="button">Rakiplerimden nasıl ayrışırım?</button>
+      </div>
+      <form id="chat-form" class="composer">
+        <textarea id="chat-in" rows="1" placeholder="Koçuna sor…" enterkeyhint="send"></textarea>
+        <button id="chat-send" class="primary round" type="submit" aria-label="Gönder">
+          <svg viewBox="0 0 24 24"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg>
+        </button>
+      </form>
+      <button id="chat-clear" class="link small" type="button">Sohbeti temizle</button>
+    </section>
+
+    <!-- ================= VİDEO ================= -->
+    <section id="tab-video" class="tab" hidden>
+      <div class="card">
+        <h2>Video kontrolü</h2>
+        <p class="hint">Paylaşmadan önce videonu kontrol et: format, süre, ses, ilk saniyeler. Teknik kontrol cihazında ücretsiz yapılır; yapay zekâ değerlendirmesi videodan birkaç kare gönderir.</p>
+        <div class="row">
+          <button id="v-pick" class="primary" type="button">Video seç</button>
+          <input id="v-file" type="file" accept="video/*" hidden>
+          <span id="v-name" class="muted small"></span>
+        </div>
+        <video id="v-preview" controls playsinline hidden></video>
+        <div class="grid2">
+          <label>Nerede paylaşacaksın?
+            <select id="v-format">
+              <option value="reels">Instagram Reels</option>
+              <option value="shorts">YouTube Shorts</option>
+              <option value="youtube">YouTube video (yatay)</option>
+            </select>
+          </label>
+          <label>Video ne anlatıyor?<input id="v-about" type="text" placeholder="ör. 3 adımda evde latte art"></label>
+        </div>
+        <details><summary>Konuşma metni ekle (isteğe bağlı)</summary>
+          <textarea id="v-script" rows="4" placeholder="Videoda ne söylüyorsun? Kancayı değerlendirmek için ilk cümleler yeter."></textarea>
+        </details>
+        <div class="row">
+          <button id="v-check" class="ghost" type="button" disabled>Teknik kontrol</button>
+          <button id="v-ai" class="primary" type="button" disabled>Yapay zekâ değerlendirmesi</button>
+        </div>
+        <p id="v-status" class="status" role="status"></p>
+      </div>
+      <div id="v-checks" class="card" hidden>
+        <h2>Teknik kontrol</h2>
+        <ul id="v-check-list" class="checks"></ul>
+        <div id="v-frames" class="frames"></div>
+      </div>
+      <div id="v-review" class="card" hidden></div>
+    </section>
+
+    <!-- ================= YAZI ================= -->
+    <section id="tab-copy" class="tab" hidden>
+      <form id="c-form" class="card">
+        <h2>Başlık, açıklama ve etiketler</h2>
+        <label>İçerik ne hakkında?<textarea id="c-topic" rows="3" required placeholder="ör. Bütçe dostu 3 kahvaltı tarifi; en kolay olanı 5 dakikada hazır"></textarea></label>
+        <div class="grid2">
+          <label>Platform
+            <select id="c-platform">
+              <option>Instagram ve YouTube</option>
+              <option>Instagram Reels</option>
+              <option>YouTube Shorts</option>
+              <option>YouTube video</option>
+            </select>
+          </label>
+          <label>Ek not (isteğe bağlı)<input id="c-extra" type="text" placeholder="ör. sonunda kanala davet et"></label>
+        </div>
+        <button class="primary" type="submit">Yaz</button>
+        <p id="c-status" class="status" role="status"></p>
+      </form>
+      <div id="c-out" hidden></div>
+    </section>
+
+    <!-- ================= PLAN ================= -->
+    <section id="tab-plan" class="tab" hidden>
+      <div class="card">
+        <h2>Paylaşım planı</h2>
+        <p class="hint">Fikirlerini ve hazır videolarını planla. Zamanı gelince bildirim gelir; tek dokunuşla Instagram veya YouTube'da paylaşım ekranı açılır, açıklama panoya kopyalanır.</p>
+        <div class="row">
+          <button id="p-new" class="ghost" type="button">+ Yeni paylaşım</button>
+          <button id="p-ai" class="primary" type="button">Yapay zekâ ile plan oluştur</button>
+        </div>
+        <form id="p-ai-form" class="sub" hidden>
+          <div class="grid2">
+            <label>Kaç gün?<select id="p-days"><option>7</option><option selected>14</option></select></label>
+            <label>Kaç paylaşım?<input id="p-count" type="number" min="2" max="14" value="6"></label>
+          </div>
+          <label>Özel istek (isteğe bağlı)<input id="p-note" type="text" placeholder="ör. daha çok Shorts, bir seri başlat"></label>
+          <button class="primary" type="submit">Planı oluştur</button>
+          <p id="p-status" class="status" role="status"></p>
+        </form>
+        <p id="p-focus" class="focus" hidden></p>
+      </div>
+      <ul id="p-list" class="posts"></ul>
+      <p id="p-empty" class="hint center">Henüz plan yok.</p>
+    </section>
+
+    <!-- ================= VERİLER ================= -->
+    <section id="tab-stats" class="tab" hidden>
+      <div class="card">
+        <h2>Performans</h2>
+        <p class="hint">Paylaşımlarının sonuçlarını 2-3 gün sonra Instagram İstatistikleri / YouTube Studio'dan bakıp buraya yaz. Koç neyin işe yaradığını bunlardan öğrenir.</p>
+        <div id="s-summary" class="stats"></div>
+        <div class="row">
+          <button id="s-add" class="ghost" type="button">+ Sonuç ekle</button>
+          <button id="s-ai" class="primary" type="button">Yapay zekâ analizi</button>
+        </div>
+      </div>
+      <form id="s-form" class="card" hidden>
+        <h2>Sonuç ekle</h2>
+        <div class="grid2">
+          <label>Tarih<input id="s-date" type="date" required></label>
+          <label>Platform<select id="s-platform"><option>Instagram Reels</option><option>Instagram Gönderi</option><option>YouTube Shorts</option><option>YouTube Video</option></select></label>
+        </div>
+        <label>Başlık / konu<input id="s-title" type="text" required></label>
+        <div class="grid3">
+          <label>İzlenme<input id="s-views" type="number" min="0" inputmode="numeric" required></label>
+          <label>Beğeni<input id="s-likes" type="number" min="0" inputmode="numeric"></label>
+          <label>Yorum<input id="s-comments" type="number" min="0" inputmode="numeric"></label>
+          <label>Kaydetme<input id="s-saves" type="number" min="0" inputmode="numeric"></label>
+          <label>Paylaşma<input id="s-shares" type="number" min="0" inputmode="numeric"></label>
+          <label>Ort. izlenme %<input id="s-retention" type="number" min="0" max="100" inputmode="numeric"></label>
+          <label>Yeni takipçi<input id="s-follows" type="number" min="0" inputmode="numeric"></label>
+        </div>
+        <label>Not<input id="s-note" type="text" placeholder="ör. trend müzik kullandım, 18:00'de paylaştım"></label>
+        <div class="row"><button class="primary" type="submit">Kaydet</button><button id="s-cancel" class="link" type="button">Vazgeç</button></div>
+      </form>
+      <div id="s-ai-out" class="card md" hidden></div>
+      <ul id="s-list" class="list"></ul>
+    </section>
+  </main>
+
+  <nav class="bottom" role="tablist">
+    <button role="tab" data-tab="coach" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H7l-3 3z"/></svg>Koç</button>
+    <button role="tab" data-tab="video"><svg viewBox="0 0 24 24"><path d="M4 6h11v12H4zM16 10l5-3v10l-5-3z"/></svg>Video</button>
+    <button role="tab" data-tab="copy"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 4h16v2H4zm0 4h10v2H4zm0 4h7v2H4z"/></svg>Yazı</button>
+    <button role="tab" data-tab="plan"><svg viewBox="0 0 24 24"><path d="M5 5h14v15H5zM5 9h14M9 3v4M15 3v4" fill="none" stroke="currentColor" stroke-width="2"/></svg>Plan</button>
+    <button role="tab" data-tab="stats"><svg viewBox="0 0 24 24"><path d="M5 20V10h3v10zm5.5 0V4h3v16zM16 20v-7h3v7z"/></svg>Veriler</button>
+  </nav>
+
+  <!-- ================= AYARLAR ================= -->
+  <div id="settings" class="sheet" hidden>
+    <div class="sheet-box">
+      <div class="sheet-head"><h2>Profil ve ayarlar</h2><button id="set-close" class="link" type="button">Kapat</button></div>
+      <form id="set-form">
+        <h3>Profil</h3>
+        <p class="hint">Koç bu bilgilerle sana özel konuşur. Ne kadar net yazarsan tavsiyeler o kadar iyi olur.</p>
+        <div class="grid2">
+          <label>Ad / kanal adı<input data-pf="name" type="text"></label>
+          <label>Niş / konu<input data-pf="niche" type="text" placeholder="ör. pratik ev yemekleri"></label>
+          <label>Instagram kullanıcı adı<input data-pf="instagram" type="text" placeholder="@..."></label>
+          <label>YouTube kanalı<input data-pf="youtube" type="text" placeholder="@..."></label>
+          <label>Instagram takipçi<input data-pf="igFollowers" type="text" inputmode="numeric"></label>
+          <label>YouTube abone<input data-pf="ytSubs" type="text" inputmode="numeric"></label>
+        </div>
+        <label>Hedef kitle<input data-pf="audience" type="text" placeholder="ör. 20-35 yaş, çalışan, az vakti olan"></label>
+        <label>Hedeflerin<input data-pf="goals" type="text" placeholder="ör. 6 ayda 10 bin takipçi, YouTube'da para kazanma"></label>
+        <label>Tarzın / tonun<input data-pf="tone" type="text" placeholder="ör. esprili, samimi, hızlı kurgu"></label>
+        <label>Ne sıklıkla paylaşabilirsin?<input data-pf="frequency" type="text" placeholder="ör. haftada 3 Reels, 1 YouTube videosu"></label>
+        <label>Diğer notlar<textarea data-pf="notes" rows="2" placeholder="ör. yüzümü göstermiyorum, ekipmanım sadece telefon"></textarea></label>
+
+        <h3>Yapay zekâ (Claude)</h3>
+        <label>Claude API anahtarı
+          <span class="key-row"><input id="set-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"><button id="set-key-show" class="ghost small" type="button">Göster</button></span>
+        </label>
+        <p class="hint small">Anahtarı <b>console.anthropic.com</b> → API Keys bölümünden alın ve hesabınıza bakiye yükleyin. Anahtar yalnızca bu cihazda saklanır, istekler doğrudan Anthropic'e gider. Model: <span id="set-model"></span>. Kullanım ücreti hesabınızdan düşer; bir video değerlendirmesi genelde birkaç sent tutar.</p>
+        <p class="hint small">Video değerlendirmesinde videodan alınan kareler ve yazdığınız metinler yapay zekâ işlemesi için Anthropic'e gönderilir.</p>
+
+        <h3>Veriler</h3>
+        <div class="row">
+          <button id="set-export" class="ghost small" type="button">Yedekle (JSON)</button>
+          <label class="ghost small file">Yedeği geri yükle<input id="set-import" type="file" accept="application/json,.json" hidden></label>
+        </div>
+        <button class="primary block" type="submit">Kaydet</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="js/vendor/anthropic-kit.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/video.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

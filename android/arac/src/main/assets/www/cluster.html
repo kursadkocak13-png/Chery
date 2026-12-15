@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Koçak Drive Gösterge</title>
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="cluster.css">
+</head>
+<body>
+<!-- Tam ekran harita: kadranlar yarı saydam olarak üstüne çizilir -->
+<div id="map">
+  <div id="mapIn"></div>
+  <div class="shade"></div>
+  <div id="car"><svg viewBox="0 0 34 34"><path id="carp" d="M17 3 L28 30 L17 24 L6 30 Z" fill="#00e0ff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div>
+  <div class="attr">© OpenStreetMap © CARTO</div>
+  <div class="wait" id="mwait">Konum bekleniyor…</div>
+</div>
+<canvas id="cv"></canvas>
+<div id="turn"><div class="ar" id="t-ar">↑</div><div><b id="t-d">--</b><span id="t-x"></span></div></div>
+<div id="eta"><span>Kalan <b id="e-r">--</b></span><span>Süre <b id="e-t">--</b></span><span>Varış <b id="e-a">--</b></span></div>
+<div id="splash"><b id="sp-t">SPORT</b><span id="sp-s"></span></div>
+<script src="lib/leaflet.js"></script>
+<script src="nav.js"></script>
+<script src="cluster.js"></script>
+</body>
+</html>

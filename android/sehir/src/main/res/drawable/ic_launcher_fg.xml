@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gece silüeti: binalar ve sarı ay -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FACC15" android:pathData="M70,30 a8,8 0 1,0 0.1,0 Z" />
+    <path android:fillColor="#E2E8F0"
+        android:pathData="M30,76 L30,52 L38,52 L38,44 L46,44 L46,76 L50,76 L50,38 L60,38 L60,76 L64,76 L64,56 L72,56 L72,48 L78,48 L78,76 Z" />
+    <path android:fillColor="#FACC15"
+        android:pathData="M53,42 h2 v3 h-2 Z M56,42 h2 v3 h-2 Z M53,48 h2 v3 h-2 Z M56,54 h2 v3 h-2 Z M40,48 h2 v3 h-2 Z M66,60 h2 v3 h-2 Z M33,56 h2 v3 h-2 Z" />
+</vector>
