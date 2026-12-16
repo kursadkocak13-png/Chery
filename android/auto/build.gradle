@@ -1,0 +1,33 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.kocak.auto'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.kocak.auto'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Android Auto (Car App Library): navigasyon şablonu ve harita yüzeyi
+    implementation 'androidx.car.app:app:1.7.0'
+}

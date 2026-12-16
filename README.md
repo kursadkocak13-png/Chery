@@ -265,3 +265,14 @@ Chery Tiggo 7 (2026, DMC multimedya) için Android uygulaması (`android/arac`, 
 - **Sistem:** cihaz bilgisi, ekran taraması, izin durumu.
 
 Ambiyans aydınlatma ve sürüş modu aracın kendi sisteminde; Sistem sayfası araç API'sinin açık olup olmadığını tarar.
+
+## Koçak Drive Auto – Android Auto sürümü
+
+Telefona kurulup Android Auto ile araç ekranına yansıyan sürüm (`android/auto`, paket `com.kocak.auto`). Araca APK kurmaya gerek yoktur.
+
+- **Harita ekranı:** gidiş yönü yukarı karanlık harita (CARTO/OSM, önbellekli), üstünde yarı saydam hız ve devir kadranları; devir kadranında motor sıcaklığı, depo, anlık/ortalama tüketim ve menzil.
+- **8 tema** (Neon, Karbon Spor, Krom Klasik, Lüks, Retro, HUD, Gece Mavisi, Minimal) ve **ECO / NORMAL / SPORT** modları (renk, ibre süpürme, geçiş animasyonu, sesli bildirim).
+- **Navigasyon:** adres arama (OpenStreetMap), rota (OSRM), Türkçe sesli yön tarifi, yeniden rota, son gidilenler. Dönüş bilgisi Android Auto'ya da gönderilir (destekleyen araçlarda göstergede görünür).
+- **OBD (ELM327 Bluetooth):** telefona bağlanır; gerçek devir, hız, motor sıcaklığı, depo yüzdesi ve tüketim. Adaptör yoksa devir hızdan tahmin edilir.
+- **Telefon ekranı:** izinler, OBD adaptörü seçimi, tema/mod, kadran önizlemesi ve Android Auto kurulum adımları.
+- Play Store dışı kurulduğu için Android Auto'da *Geliştirici ayarları → Bilinmeyen kaynaklar* açılmalıdır.

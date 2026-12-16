@@ -54,3 +54,7 @@ jobs:
         with:
           name: KocakDrive-apk
           path: android/arac/build/outputs/apk/debug/arac-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KocakDriveAuto-apk
+          path: android/auto/build/outputs/apk/debug/auto-debug.apk
