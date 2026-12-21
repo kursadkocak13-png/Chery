@@ -42,7 +42,7 @@ final class Data implements LocationListener {
     // yolculuk
     volatile double tripKm, liters, obdKm;
     private long lastT;
-    private double accel;
+    double accel;
 
     private Data(Context c) {
         ctx = c;
@@ -56,7 +56,13 @@ final class Data implements LocationListener {
     String mode() { return prefs.getString("mode", "normal"); }
     boolean voice() { return prefs.getBoolean("voice", true); }
     void set(String k, String v) { prefs.edit().putString(k, v).apply(); fire(); }
-    void setVoice(boolean v) { prefs.edit().putBoolean("voice", v).apply(); }
+    void setVoice(boolean v) { prefs.edit().putBoolean("voice", v).apply(); fire(); }
+    /** Hız uyarısı sınırı (0 = kapalı) */
+    int limitSetting() { return prefs.getInt("limit", 120); }
+    double limit() { int l = limitSetting(); return l <= 0 ? 9999 : l; }
+    void setLimit(int l) { prefs.edit().putInt("limit", l).apply(); fire(); }
+    /** Yolculuk sayaçlarını sıfırla */
+    void resetTrip() { tripKm = 0; liters = 0; obdKm = 0; fire(); }
 
     // ---------- konum
     @SuppressLint("MissingPermission")
@@ -121,7 +127,17 @@ final class Data implements LocationListener {
     // ---------- tahmini devir (7 ileri çift kavramalı şanzıman varsayımı)
     private static final double[] KMH_PER_1000 = {7.5, 13, 20, 28, 36, 44, 52};
     private int gear = 1;
-    int gear() { return gear; }
+    /** Vites: gerçek devir varsa hız/devir oranından en yakın vites, yoksa tahmin */
+    int gear() {
+        if (rpmReal()) {
+            double v = speed();
+            if (v < 3 || obdRpm < 500) return 0;
+            double ratio = v / (obdRpm / 1000); int best = 1; double bd = 1e9;
+            for (int i = 0; i < KMH_PER_1000.length; i++) { double e = Math.abs(KMH_PER_1000[i] - ratio); if (e < bd) { bd = e; best = i + 1; } }
+            return best;
+        }
+        return speed() < 3 ? 0 : gear;
+    }
     boolean rpmReal() { return obdFresh() && obdRpm >= 0; }
     double rpm() {
         if (rpmReal()) return obdRpm;

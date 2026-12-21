@@ -9,7 +9,6 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -77,6 +76,25 @@ final class Geo {
             for (int k = 1; k < Math.min(parts.length, 4); k++) { if (addr.length() > 0) addr.append(','); addr.append(parts[k].trim()); }
             out.add(new Place(name, addr.toString(), x.getDouble("lat"), x.getDouble("lon")));
         }
+        return out;
+    }
+
+    /** Yakındaki yerler (benzinlik, otopark…): ~6 km çevrede, mesafeye göre sıralı */
+    static List<Place> nearby(String kind, double lat, double lon) throws Exception {
+        double dl = .055;
+        String u = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=0&limit=20&bounded=1&accept-language=tr&q=" + URLEncoder.encode(kind, "UTF-8")
+                + String.format(Locale.ROOT, "&viewbox=%.4f,%.4f,%.4f,%.4f", lon - dl * 1.3, lat + dl, lon + dl * 1.3, lat - dl);
+        JSONArray a = new JSONArray(get(u));
+        List<Place> out = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.getJSONObject(i);
+            String[] parts = x.optString("display_name").split(",");
+            String name = x.optString("name");
+            if (name.isEmpty()) name = parts[0].trim();
+            String addr = parts.length > 2 ? parts[1].trim() + "," + parts[2].trim() : parts.length > 1 ? parts[1].trim() : "";
+            out.add(new Place(name, addr, x.getDouble("lat"), x.getDouble("lon")));
+        }
+        out.sort((p1, p2) -> Double.compare(dist(lat, lon, p1.lat, p1.lon), dist(lat, lon, p2.lat, p2.lon)));
         return out;
     }
 
@@ -193,6 +211,4 @@ final class Geo {
         return p;
     }
 
-    static String jsonEsc(String s) { return JSONObject.quote(s); }
-    static byte[] utf8(String s) { return s.getBytes(StandardCharsets.UTF_8); }
 }

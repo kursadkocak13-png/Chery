@@ -7,6 +7,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,7 +20,9 @@ import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -24,14 +32,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Telefondaki ayar ekranı: izinler, OBD adaptörü, tema/mod, kurulum adımları ve kadran önizlemesi.
- * Asıl ekran Android Auto'da açılır.
+ * Telefondaki ekran: canlı önizleme, sürüş modu, tema, ayarlar, OBD adaptörü ve Android Auto kurulumu.
+ * Asıl ekran Android Auto'da açılır; buradaki seçimler oraya anında yansır.
  */
 public final class PhoneActivity extends Activity implements Data.Listener {
+    private static final int BG = 0xFF06080D, CARD = 0xFF0E131C, LINE = 0x14FFFFFF, MUTED = 0xFF8592A8, SOFT = 0xFFCFD8E8;
     private Data d;
-    private TextView perm, obdSt, live;
-    private LinearLayout modes, themes;
+    private final Gauges thumbs = new Gauges();
+    private TextView chipLoc, chipObd, chipAa, obdSt, live, limitTv;
+    private LinearLayout modes, themeGrid, permCard;
+    private Switch voice;
     private GaugeView prev;
+    private int ac = 0xFF00E0FF;
 
     private int dp(float v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
@@ -39,77 +51,159 @@ public final class PhoneActivity extends Activity implements Data.Listener {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         d = Data.get(this);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
         ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(BG);
+        sv.setFillViewport(true);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(18), dp(22), dp(18), dp(30));
+        col.setPadding(dp(16), dp(22), dp(16), dp(36));
         sv.addView(col);
 
-        col.addView(title("Koçak Drive Auto", 26));
-        col.addView(text("Android Auto ekranında harita, hız, devir, motor sıcaklığı, depo ve yakıt tüketimi.", 14, 0xFF8592A8));
+        // ---- başlık
+        TextView brand = text("KOÇAK DRIVE", 12, MUTED, true);
+        brand.setLetterSpacing(.28f);
+        col.addView(brand);
+        TextView title = text("Android Auto", 30, Color.WHITE, true);
+        title.setPadding(0, dp(2), 0, dp(10));
+        col.addView(title);
+        LinearLayout chips = row();
+        chipLoc = chip(); chipObd = chip(); chipAa = chip();
+        chips.addView(chipLoc); chips.addView(chipObd); chips.addView(chipAa);
+        col.addView(chips);
 
+        // ---- canlı önizleme
+        FrameLayout pv = new FrameLayout(this);
         prev = new GaugeView(this, d);
-        col.addView(prev, new LinearLayout.LayoutParams(-1, dp(190)));
-        live = text("", 13, 0xFFCFD8E8);
+        pv.addView(prev, new FrameLayout.LayoutParams(-1, -1));
+        GradientDrawable pg = new GradientDrawable(); pg.setCornerRadius(dp(20)); pg.setColor(0xFF0A0D14); pg.setStroke(dp(1), LINE);
+        pv.setBackground(pg); pv.setClipToOutline(true);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, 0);
+        plp.topMargin = dp(16);
+        col.addView(pv, plp);
+        pv.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {
+            int want = Math.round((r - l) * 9f / 16f);
+            if (v.getHeight() != want) { ViewGroup.LayoutParams lp = v.getLayoutParams(); lp.height = want; v.setLayoutParams(lp); }
+        });
+        live = text("", 13, MUTED, false);
+        live.setGravity(Gravity.CENTER);
+        live.setPadding(0, dp(8), 0, 0);
         col.addView(live);
 
-        col.addView(head("1 · İzinler"));
-        perm = text("", 14, Color.WHITE);
-        col.addView(perm);
-        col.addView(button("İzinleri ver", v -> askPerms()));
+        // ---- izinler (eksikse görünür)
+        permCard = card(col, "İzinler", "Konum, Bluetooth ve bildirim izni gerekiyor");
+        permCard.addView(button("İzinleri ver", true, v -> askPerms()));
 
-        col.addView(head("2 · OBD adaptörü (gerçek devir, yakıt, sıcaklık)"));
-        obdSt = text("", 14, Color.WHITE);
-        col.addView(obdSt);
-        LinearLayout ob = row();
-        ob.addView(button("Adaptör seç", v -> pickObd()), new LinearLayout.LayoutParams(0, -2, 1));
-        ob.addView(button("Kaldır", v -> d.obd.forget()), new LinearLayout.LayoutParams(0, -2, 1));
-        col.addView(ob);
-        col.addView(text("Adaptörü aracın OBD girişine takın, telefonun Bluetooth ayarından eşleştirin (PIN genelde 1234 veya 0000), sonra buradan seçin. Adaptör yoksa devir hızdan tahmin edilir.", 13, 0xFF8592A8));
-
-        col.addView(head("3 · Sürüş modu"));
+        // ---- sürüş modu
+        LinearLayout mc = card(col, "Sürüş modu", "Renkler, ibre tepkisi ve göstergeler moda göre değişir");
         modes = row();
-        for (String[] m : new String[][]{{"eco", "🍃 ECO"}, {"normal", "NORMAL"}, {"sport", "⚡ SPORT"}})
-            modes.addView(button(m[1], v -> d.set("mode", m[0])), new LinearLayout.LayoutParams(0, -2, 1));
-        col.addView(modes);
+        for (String[] m : new String[][]{{"eco", "ECO", "Verimli"}, {"normal", "NORMAL", "Dengeli"}, {"sport", "SPORT", "Performans"}}) {
+            LinearLayout bx = new LinearLayout(this);
+            bx.setOrientation(LinearLayout.VERTICAL); bx.setGravity(Gravity.CENTER); bx.setPadding(0, dp(12), 0, dp(12));
+            TextView t1 = text(m[1], 16, Color.WHITE, true), t2 = text(m[2], 11, MUTED, false);
+            t1.setGravity(Gravity.CENTER); t2.setGravity(Gravity.CENTER);
+            bx.addView(t1, new LinearLayout.LayoutParams(-1, -2));
+            bx.addView(t2, new LinearLayout.LayoutParams(-1, -2));
+            bx.setTag(m[0]);
+            bx.setOnClickListener(v -> d.set("mode", m[0]));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.setMargins(dp(3), 0, dp(3), 0);
+            modes.addView(bx, lp);
+        }
+        mc.addView(modes);
 
-        col.addView(head("4 · Gösterge teması"));
-        themes = new LinearLayout(this);
-        themes.setOrientation(LinearLayout.VERTICAL);
+        // ---- tema ızgarası
+        LinearLayout tc = card(col, "Gösterge teması", Gauges.THEMES.length + " tema · haritanın rengi de temayla değişir");
+        themeGrid = new LinearLayout(this);
+        themeGrid.setOrientation(LinearLayout.VERTICAL);
         LinearLayout r2 = null;
         for (int i = 0; i < Gauges.THEMES.length; i++) {
-            if (i % 2 == 0) { r2 = row(); themes.addView(r2); }
+            if (i % 2 == 0) { r2 = row(); themeGrid.addView(r2); }
             Gauges.Theme t = Gauges.THEMES[i];
-            Button bt = button(t.name, v -> d.set("theme", t.id));
-            bt.setTag(t.id);
-            r2.addView(bt, new LinearLayout.LayoutParams(0, -2, 1));
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.HORIZONTAL); cell.setGravity(Gravity.CENTER_VERTICAL);
+            cell.setPadding(dp(8), dp(8), dp(8), dp(8));
+            ImageView iv = new ImageView(this);
+            cell.addView(iv, new LinearLayout.LayoutParams(dp(52), dp(52)));
+            TextView nm = text(t.name, 14, Color.WHITE, true);
+            nm.setPadding(dp(10), 0, 0, 0);
+            cell.addView(nm, new LinearLayout.LayoutParams(0, -2, 1));
+            cell.setTag(t.id);
+            cell.setOnClickListener(v -> d.set("theme", t.id));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+            r2.addView(cell, lp);
         }
-        col.addView(themes);
+        tc.addView(themeGrid);
 
-        Switch voice = new Switch(this);
+        // ---- ayarlar
+        LinearLayout sc = card(col, "Sürüş ayarları", null);
+        voice = new Switch(this);
         voice.setText("Sesli yönlendirme (Türkçe)");
-        voice.setTextColor(Color.WHITE);
-        voice.setChecked(d.voice());
-        voice.setOnCheckedChangeListener((x, on) -> d.setVoice(on));
-        voice.setPadding(0, dp(14), 0, dp(6));
-        col.addView(voice);
+        voice.setTextColor(Color.WHITE); voice.setTextSize(15);
+        voice.setOnCheckedChangeListener((x, on) -> { if (on != d.voice()) d.setVoice(on); });
+        voice.setPadding(0, dp(6), 0, dp(10));
+        sc.addView(voice);
+        LinearLayout lr = row(); lr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView ll = text("Hız uyarısı", 15, Color.WHITE, false);
+        lr.addView(ll, new LinearLayout.LayoutParams(0, -2, 1));
+        limitTv = text("", 15, Color.WHITE, true);
+        limitTv.setPadding(dp(14), dp(8), dp(14), dp(8));
+        limitTv.setOnClickListener(v -> {
+            int cur = d.limitSetting(), i = 0;
+            for (int k = 0; k < MenuScreen.LIMITS.length; k++) if (MenuScreen.LIMITS[k] == cur) i = k;
+            d.setLimit(MenuScreen.LIMITS[(i + 1) % MenuScreen.LIMITS.length]);
+        });
+        lr.addView(limitTv);
+        sc.addView(lr);
+        sc.addView(button("Yolculuk sayaçlarını sıfırla", false, v -> d.resetTrip()));
 
-        col.addView(head("5 · Android Auto'da açma (bir kerelik)"));
-        col.addView(text(
-                "1) Telefonda Ayarlar → Android Auto'yu açın (veya Android Auto uygulaması).\n" +
-                "2) En alttaki “Sürüm” yazısına 10 kez dokunun → “Geliştirici ayarları açılsın mı?” → Tamam.\n" +
-                "3) Sağ üstteki ⋮ menüsünden “Geliştirici ayarları”na girin, “Bilinmeyen kaynaklar” seçeneğini açın.\n" +
-                "4) Android Auto ayarlarında “Başlatıcıyı özelleştir” bölümünde Koçak Drive Auto'nun işaretli olduğuna bakın.\n" +
-                "5) Telefonu araca bağlayın; Android Auto ekranında Koçak Drive Auto simgesine dokunun.", 14, 0xFFCFD8E8));
-        col.addView(button("Android Auto ayarlarını aç", v -> openAuto()));
+        // ---- OBD
+        LinearLayout oc = card(col, "OBD adaptörü", "Gerçek devir, motor sıcaklığı, depo ve tüketim için");
+        obdSt = text("", 14, SOFT, false);
+        obdSt.setPadding(0, 0, 0, dp(8));
+        oc.addView(obdSt);
+        LinearLayout ob = row();
+        ob.addView(button("Adaptör seç", true, v -> pickObd()), weight());
+        ob.addView(button("Kaldır", false, v -> d.obd.forget()), weight());
+        oc.addView(ob);
+        oc.addView(text("ELM327 adaptörü aracın OBD girişine takın (direksiyonun sol altı), telefonun Bluetooth ayarından eşleştirin (PIN genelde 1234 veya 0000), sonra buradan seçin. Adaptör yoksa devir hızdan tahmin edilir.", 12, MUTED, false));
+
+        // ---- kurulum
+        LinearLayout ic = card(col, "Android Auto'da açma", "Bir kerelik ayar");
+        String[] steps = {
+            "Telefonda Ayarlar'dan Android Auto'yu açın.",
+            "En alttaki “Sürüm” yazısına 10 kez dokunun ve geliştirici ayarlarını onaylayın.",
+            "Sağ üstteki üç nokta menüsünden “Geliştirici ayarları”na girip “Bilinmeyen kaynaklar”ı açın.",
+            "“Başlatıcıyı özelleştir” bölümünde Koçak Drive Auto işaretli olsun.",
+            "Telefonu araca bağlayın, ekrandaki Koçak Drive Auto simgesine dokunun."};
+        for (int i = 0; i < steps.length; i++) {
+            LinearLayout sr = row(); sr.setPadding(0, dp(5), 0, dp(5));
+            TextView no = text(String.valueOf(i + 1), 13, Color.BLACK, true);
+            no.setGravity(Gravity.CENTER);
+            GradientDrawable nb = new GradientDrawable(); nb.setShape(GradientDrawable.OVAL); nb.setColor(0xFF00E0FF);
+            no.setBackground(nb); no.setTag("step");
+            sr.addView(no, new LinearLayout.LayoutParams(dp(24), dp(24)));
+            TextView st = text(steps[i], 14, SOFT, false);
+            st.setPadding(dp(12), 0, 0, 0);
+            sr.addView(st, new LinearLayout.LayoutParams(0, -2, 1));
+            ic.addView(sr);
+        }
+        ic.addView(button("Android Auto ayarlarını aç", false, v -> openAuto()));
 
         setContentView(sv);
-        getWindow().getDecorView().setBackgroundColor(0xFF05070C);
     }
 
     @Override protected void onResume() { super.onResume(); d.listen(this); if (Perms.location(this)) d.startLocation(); refresh(); }
-    @Override protected void onPause() { super.onPause(); d.unlisten(this); }
-    @Override public void changed() { runOnUiThread(this::refresh); }
+    @Override protected void onPause() { super.onPause(); d.unlisten(this); ui.removeCallbacks(refreshR); }
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private long lastRefresh;
+    private final Runnable refreshR = () -> { lastRefresh = System.currentTimeMillis(); refresh(); };
+    @Override public void changed() {
+        // konum/OBD sık geliyor: en fazla 4 kez/sn yenile, son değişiklik kaçmasın
+        long now = System.currentTimeMillis(), wait = Math.max(0, 250 - (now - lastRefresh));
+        ui.removeCallbacks(refreshR);
+        ui.postDelayed(refreshR, wait);
+    }
 
     @Override
     public void onRequestPermissionsResult(int rc, String[] p, int[] r) {
@@ -122,8 +216,8 @@ public final class PhoneActivity extends Activity implements Data.Listener {
     private void askPerms() {
         List<String> need = new ArrayList<>();
         if (!Perms.location(this)) { need.add(Manifest.permission.ACCESS_FINE_LOCATION); need.add(Manifest.permission.ACCESS_COARSE_LOCATION); }
-        if (!Perms.bluetooth(this)) need.add(Manifest.permission.BLUETOOTH_CONNECT);
-        if (!Perms.notify(this)) need.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (!Perms.bluetooth(this) && Build.VERSION.SDK_INT >= 31) need.add(Manifest.permission.BLUETOOTH_CONNECT);
+        if (!Perms.notify(this) && Build.VERSION.SDK_INT >= 33) need.add(Manifest.permission.POST_NOTIFICATIONS);
         if (need.isEmpty()) { refresh(); return; }
         requestPermissions(need.toArray(new String[0]), 1);
     }
@@ -151,84 +245,186 @@ public final class PhoneActivity extends Activity implements Data.Listener {
         for (Intent i : tries) { if (i == null) continue; try { startActivity(i); return; } catch (Exception ignored) { } }
     }
 
+    private String shownTheme = "", shownMode = "";
+
     private void refresh() {
-        String ok = "✓", no = "✗";
-        perm.setText("Konum " + (Perms.location(this) ? ok : no) + "    Bluetooth " + (Perms.bluetooth(this) ? ok : no) + "    Bildirim " + (Perms.notify(this) ? ok : no));
+        String m = d.mode(), th = d.theme();
+        thumbs.setup(th, m);
+        ac = thumbs.accent();
+        boolean loc = Perms.location(this), bt = Perms.bluetooth(this), nt = Perms.notify(this);
+        setChip(chipLoc, d.gpsFresh() ? "● GPS" : loc ? "○ GPS bekleniyor" : "✕ Konum izni", d.gpsFresh() ? 0xFF2FD189 : loc ? 0xFFFFB020 : 0xFFFF5A6A);
+        setChip(chipObd, d.obdFresh() ? "● OBD" : d.obd.saved().isEmpty() ? "○ OBD yok" : "○ OBD bağlanıyor", d.obdFresh() ? 0xFF2FD189 : MUTED);
+        setChip(chipAa, "Android Auto'da açın", ac);
+        permCard.setVisibility(loc && bt && nt ? View.GONE : View.VISIBLE);
+
         String saved = d.obd.saved();
         String st;
         switch (d.obdState) {
             case "connecting": st = "Bağlanıyor…"; break;
-            case "connected": st = "Bağlandı, araç verisi okunuyor"; break;
+            case "connected": st = "Bağlandı, araç verisi bekleniyor"; break;
             case "data": st = "Gerçek veri okunuyor ✓"; break;
             case "error": st = "Bağlanamadı: " + d.obdMsg + " (kontak açıkken kendiliğinden yeniden dener)"; break;
             default: st = "";
         }
-        obdSt.setText(saved.isEmpty() ? "Adaptör seçilmedi: devir tahmini" : (d.obdName.isEmpty() ? saved : d.obdName) + " — " + st);
+        obdSt.setText(saved.isEmpty() ? "Adaptör seçilmedi — devir hızdan tahmin ediliyor" : (d.obdName.isEmpty() ? saved : d.obdName) + " — " + st);
+
         double sp = d.speed();
         StringBuilder l = new StringBuilder();
-        l.append("Hız ").append(sp < 0 ? "--" : String.valueOf(Math.round(sp))).append(" km/h · Devir ").append(Math.round(d.rpm())).append(d.rpmReal() ? " rpm" : " rpm (tahmini)");
-        if (d.obdFresh()) {
-            if (!Double.isNaN(d.coolant)) l.append(" · Motor ").append(Math.round(d.coolant)).append("°C");
-            if (!Double.isNaN(d.fuel)) l.append(" · Depo %").append(Math.round(d.fuel));
+        if (sp < 0 && !d.obdFresh()) l.append("Önizleme · GPS veya OBD verisi gelince canlı değerler görünür");
+        else {
+            l.append(Math.round(Math.max(0, sp))).append(" km/h · ").append(Math.round(d.rpm())).append(d.rpmReal() ? " rpm" : " rpm (tahmini)");
+            if (d.obdFresh() && !Double.isNaN(d.coolant)) l.append(" · motor ").append(Math.round(d.coolant)).append("°C");
+            if (d.obdFresh() && !Double.isNaN(d.fuel)) l.append(" · depo %").append(Math.round(d.fuel));
         }
         live.setText(l);
-        String m = d.mode(), th = d.theme();
-        int ac = Gauges.modeColor(m) != 0 ? Gauges.modeColor(m) : Gauges.theme(th).col != null ? Gauges.theme(th).col : 0xFF00E0FF;
-        for (int i = 0; i < modes.getChildCount(); i++) style((Button) modes.getChildAt(i), i == (m.equals("eco") ? 0 : m.equals("sport") ? 2 : 1), ac);
-        for (int i = 0; i < themes.getChildCount(); i++) {
-            LinearLayout r = (LinearLayout) themes.getChildAt(i);
-            for (int k = 0; k < r.getChildCount(); k++) { Button bt = (Button) r.getChildAt(k); style(bt, th.equals(bt.getTag()), ac); }
+
+        for (int i = 0; i < modes.getChildCount(); i++) {
+            View bx = modes.getChildAt(i);
+            String id = (String) bx.getTag();
+            int mcol = Gauges.modeColor(id) != 0 ? Gauges.modeColor(id) : 0xFFCFD8E8;
+            boolean on = id.equals(m);
+            GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(14));
+            g.setColor(on ? (mcol & 0x00FFFFFF) | 0x33000000 : 0xFF151B26); g.setStroke(dp(on ? 2 : 1), on ? mcol : LINE);
+            bx.setBackground(g);
+            ((TextView) ((LinearLayout) bx).getChildAt(0)).setTextColor(on ? mcol : Color.WHITE);
         }
+        boolean redraw = !th.equals(shownTheme) || !m.equals(shownMode);
+        for (int i = 0; i < themeGrid.getChildCount(); i++) {
+            LinearLayout r = (LinearLayout) themeGrid.getChildAt(i);
+            for (int k = 0; k < r.getChildCount(); k++) {
+                LinearLayout cell = (LinearLayout) r.getChildAt(k);
+                String id = (String) cell.getTag();
+                boolean on = id.equals(th);
+                GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(14));
+                g.setColor(on ? (ac & 0x00FFFFFF) | 0x26000000 : 0xFF151B26); g.setStroke(dp(on ? 2 : 1), on ? ac : LINE);
+                cell.setBackground(g);
+                if (redraw) ((ImageView) cell.getChildAt(0)).setImageBitmap(new Gauges().thumb(id, m, dp(52)));
+            }
+        }
+        shownTheme = th; shownMode = m;
+        if (voice.isChecked() != d.voice()) voice.setChecked(d.voice());
+        int lim = d.limitSetting();
+        limitTv.setText(lim <= 0 ? "Kapalı  ›" : lim + " km/h  ›");
+        GradientDrawable lb = new GradientDrawable(); lb.setCornerRadius(dp(12)); lb.setColor(0xFF151B26); lb.setStroke(dp(1), LINE);
+        limitTv.setBackground(lb);
+        // numaralı adımlar ve vurgulu düğmeler tema rengini alır
+        tint(getWindow().getDecorView());
     }
 
-    // ---------- basit görünüm yardımcıları
-    private TextView title(String s, float sp) { TextView t = text(s, sp, Color.WHITE); t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); return t; }
-    private TextView head(String s) { TextView t = text(s, 15, 0xFF00E0FF); t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); t.setPadding(0, dp(20), 0, dp(6)); return t; }
-    private TextView text(String s, float sp, int col) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(col); t.setPadding(0, dp(4), 0, dp(4)); return t; }
+    private void tint(View v) {
+        if ("step".equals(v.getTag()) && v.getBackground() instanceof GradientDrawable) ((GradientDrawable) v.getBackground()).setColor(ac);
+        if ("primary".equals(v.getTag())) {
+            GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(14)); g.setColor(ac);
+            v.setBackground(g); ((TextView) v).setTextColor(Color.BLACK);
+        }
+        if (v instanceof ViewGroup) { ViewGroup g = (ViewGroup) v; for (int i = 0; i < g.getChildCount(); i++) tint(g.getChildAt(i)); }
+    }
+
+    // ---------- görünüm yardımcıları
+    private TextView text(String s, float sp, int col, boolean bold) {
+        TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(col);
+        t.setTypeface(bold ? Typeface.create("sans-serif-medium", Typeface.BOLD) : Typeface.create("sans-serif", Typeface.NORMAL));
+        t.setLineSpacing(0, 1.15f);
+        return t;
+    }
     private LinearLayout row() { LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); return r; }
-    private Button button(String s, View.OnClickListener l) {
-        Button b = new Button(this); b.setText(s); b.setAllCaps(false); b.setTextColor(Color.WHITE); b.setOnClickListener(l);
-        style(b, false, 0xFF00E0FF); return b;
+    private LinearLayout.LayoutParams weight() { LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.setMargins(dp(3), 0, dp(3), 0); return lp; }
+    private TextView chip() {
+        TextView t = text("", 12, Color.WHITE, true);
+        t.setPadding(dp(10), dp(5), dp(10), dp(5));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.setMargins(0, 0, dp(6), 0);
+        t.setLayoutParams(lp);
+        return t;
     }
-    private void style(Button b, boolean on, int ac) {
-        GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(12));
-        g.setColor(on ? ac : 0xFF1D2533); g.setStroke(dp(1), on ? ac : 0x22FFFFFF);
-        b.setBackground(g); b.setTextColor(on ? Color.BLACK : Color.WHITE);
-        LinearLayout.LayoutParams lp = b.getLayoutParams() instanceof LinearLayout.LayoutParams ? (LinearLayout.LayoutParams) b.getLayoutParams() : null;
-        if (lp != null) { lp.setMargins(dp(3), dp(3), dp(3), dp(3)); }
+    private void setChip(TextView t, String s, int col) {
+        t.setText(s); t.setTextColor(col);
+        GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(20)); g.setColor((col & 0x00FFFFFF) | 0x1F000000); g.setStroke(dp(1), (col & 0x00FFFFFF) | 0x55000000);
+        t.setBackground(g);
+    }
+    private LinearLayout card(LinearLayout parent, String title, String sub) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(16), dp(14), dp(16), dp(16));
+        GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(20)); g.setColor(CARD); g.setStroke(dp(1), LINE);
+        c.setBackground(g);
+        c.addView(text(title, 17, Color.WHITE, true));
+        if (sub != null) { TextView s = text(sub, 12, MUTED, false); s.setPadding(0, dp(2), 0, 0); c.addView(s); }
+        View sp = new View(this); c.addView(sp, new LinearLayout.LayoutParams(1, dp(12)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(14);
+        parent.addView(c, lp);
+        return c;
+    }
+    private TextView button(String s, boolean primary, View.OnClickListener l) {
+        TextView b = text(s, 15, Color.WHITE, true);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(12), dp(13), dp(12), dp(13));
+        GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(14)); g.setColor(0xFF1A2230); g.setStroke(dp(1), LINE);
+        b.setBackground(g);
+        if (primary) b.setTag("primary");
+        b.setOnClickListener(l);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8);
+        b.setLayoutParams(lp);
+        return b;
     }
 
-    /** Telefonda kadran önizlemesi (Android Auto ekranındakinin aynısı) */
+    /** Canlı önizleme: Android Auto ekranındakinin aynısı (eğik harita taklidi + temanın gösterge düzeni) */
     static final class GaugeView extends View {
         private final Data d; private final Gauges g = new Gauges();
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
         private double v, r; private long last;
-        GaugeView(Context c, Data d) { super(c); this.d = d; setLayerType(LAYER_TYPE_SOFTWARE, null); }
+        GaugeView(Context c, Data d) { super(c); this.d = d; }
         @Override protected void onDraw(Canvas c) {
             long now = System.currentTimeMillis();
-            double dt = last == 0 ? 0 : Math.min(.2, (now - last) / 1000.0); last = now;
+            draw(c, now);
+            postInvalidateOnAnimation();
+        }
+        void draw(Canvas c, long now) {
+            double dt = last == 0 ? 1 : Math.min(.2, (now - last) / 1000.0); last = now;
             g.setup(d.theme(), d.mode());
+            Gauges.Theme th = g.current();
+            int ac = g.accent(), tint = th.tint != 0 ? th.tint : 0xFFFFFFFF;
             double sp = d.speed();
-            boolean demo = sp < 0;
-            double tv = demo ? 70 + 55 * Math.sin(now / 2200.0) : sp;
+            boolean demo = sp < 0 && !d.obdFresh();
+            double tv = demo ? 72 + 40 * Math.sin(now / 2600.0) : Math.max(0, sp);
             v += (tv - v) * Math.min(1, dt * 4);
-            double tr = demo ? 1500 + 2600 * (0.5 + 0.5 * Math.sin(now / 1700.0)) : d.rpm();
+            double tr = demo ? 1600 + 2400 * (0.5 + 0.5 * Math.sin(now / 1900.0)) : d.rpm();
             r += (tr - r) * Math.min(1, dt * 5);
+            float w = getWidth(), h = getHeight(), den = getResources().getDisplayMetrics().density;
+            // eğik harita taklidi: ufka doğru daralan yollar, akan çizgiler
+            c.drawColor(0xFF0A0D14);
+            float vx = w / 2, vy = -h * .35f, base = h * 1.05f;
+            p.reset(); p.setAntiAlias(true); p.setStyle(Paint.Style.STROKE);
+            for (int i = -9; i <= 9; i++) {
+                p.setStrokeWidth(i % 3 == 0 ? 2.2f * den : den); p.setColor((tint & 0xFFFFFF) | (i % 3 == 0 ? 0x30000000 : 0x18000000));
+                c.drawLine(vx + i * w * .015f, h * .05f, vx + i * w * .22f, base, p);
+            }
+            double flow = (now / 1400.0) % 1;
+            for (int k = 0; k < 9; k++) {
+                double q = (k + flow) / 9; float y = (float) (h * .05f + (base - h * .05f) * q * q);
+                p.setStrokeWidth(den); p.setColor((tint & 0xFFFFFF) | 0x18000000);
+                c.drawLine(0, y, w, y, p);
+            }
+            // rota
+            path.reset(); path.moveTo(vx, h * .62f); path.cubicTo(vx, h * .4f, vx + w * .05f, h * .25f, vx + w * .16f, h * .1f);
+            p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(7 * den); p.setColor(0x99000000); c.drawPath(path, p);
+            p.setStrokeWidth(4.5f * den); p.setColor(ac); p.setShadowLayer(5 * den, 0, 0, ac); c.drawPath(path, p); p.clearShadowLayer();
+            // araç
+            float s = 10 * den;
+            path.reset(); path.moveTo(vx, h * .62f - s); path.lineTo(vx + s * .72f, h * .62f + s * .82f); path.lineTo(vx, h * .62f + s * .45f); path.lineTo(vx - s * .72f, h * .62f + s * .82f); path.close();
+            p.setStyle(Paint.Style.FILL); p.setColor(ac); c.drawPath(path, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.6f * den); p.setColor(Color.WHITE); c.drawPath(path, p);
+            // sis ve alt karartma
+            p.reset(); p.setShader(new LinearGradient(0, 0, 0, h * .3f, 0xFF0A0D14, 0x000A0D14, Shader.TileMode.CLAMP)); c.drawRect(0, 0, w, h * .3f, p);
+            p.reset(); p.setShader(new LinearGradient(0, h * .45f, 0, h, 0x00000000, 0xB0000000, Shader.TileMode.CLAMP)); c.drawRect(0, h * .45f, w, h, p);
+
             Gauges.Frame f = new Gauges.Frame();
-            f.v = v; f.rpm = r; f.rpmReal = d.rpmReal(); f.accel = d.accel(); f.trip = d.tripKm;
+            f.v = v; f.rpm = r; f.rpmReal = d.rpmReal(); f.accel = d.accel(); f.trip = d.tripKm; f.gear = demo ? 4 : d.gear();
             f.coolant = d.obdFresh() ? d.coolant : demo ? 89 : Double.NaN; f.fuel = d.obdFresh() ? d.fuel : demo ? 64 : Double.NaN;
             f.cons = d.consumption(); if (Double.isNaN(f.cons) && demo) f.cons = 6.2; f.consUnit = d.consUnit(); f.avg = d.avgL100(); f.range = d.range();
-            c.drawColor(0xFF0A0D14);
-            float w = getWidth(), h = getHeight();
-            if (g.current().face.equals("minimal")) {
-                g.minimalLeft(c, w * .03f, h * .05f, w * .45f, h * .9f, f);
-                g.minimalRight(c, w * .52f, h * .05f, w * .45f, h * .9f, f);
-            } else {
-                float rr = Math.min(h * .44f, w * .22f);
-                g.speedDial(c, w * .25f, h * .5f, rr, f, (now / 400) % 2 == 0);
-                g.rpmDial(c, w * .75f, h * .5f, rr, f, now);
-            }
-            if (demo) g.text(c, "önizleme (GPS yok)", w / 2, h - 10, 11 * getResources().getDisplayMetrics().density, 0x88FFFFFF, 500);
-            postInvalidateOnAnimation();
+            if (demo) { f.range = 420; f.ambient = 14; }
+            f.limit = d.limit();
+            g.cockpit(c, new Rect(0, 0, (int) w, (int) h), f, now, den * .62f);
         }
     }
 }

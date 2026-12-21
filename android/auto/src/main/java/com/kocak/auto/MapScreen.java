@@ -22,7 +22,7 @@ import androidx.lifecycle.LifecycleOwner;
 
 import java.util.TimeZone;
 
-/** Android Auto ana ekranı: harita yüzeyi + üst düğmeler (Ara, Mod, Tema, Bitir) + dönüş bilgisi */
+/** Android Auto ana ekranı: harita yüzeyi + üst düğmeler (Ara, Mod, Menü, Bitir) + dönüş bilgisi */
 final class MapScreen extends Screen implements Nav.Listener, DefaultLifecycleObserver {
     private final Renderer renderer;
     private final Data d;
@@ -96,17 +96,19 @@ final class MapScreen extends Screen implements Nav.Listener, DefaultLifecycleOb
         ActionStrip.Builder as = new ActionStrip.Builder();
         as.addAction(new Action.Builder().setTitle("Ara").setIcon(Icons.glyph("⌕"))
                 .setOnClickListener(() -> getScreenManager().push(new SearchScreen(getCarContext()))).build());
-        as.addAction(new Action.Builder().setTitle(Gauges.modeName(d.mode()))
+        String m0 = d.mode();
+        int mc = Gauges.modeColor(m0) != 0 ? Gauges.modeColor(m0) : 0xFFCFD8E8;
+        as.addAction(new Action.Builder().setTitle(Gauges.modeName(m0)).setIcon(Icons.badge(m0.equals("eco") ? "E" : m0.equals("sport") ? "S" : "N", mc))
                 .setOnClickListener(() -> {
                     String m = nextMode();
                     d.set("mode", m);
                     nav.say(m.equals("eco") ? "Eko mod" : m.equals("sport") ? "Spor mod" : "Normal mod");
                     invalidate();
                 }).build());
-        as.addAction(new Action.Builder().setTitle("Tema")
-                .setOnClickListener(() -> getScreenManager().push(new ThemeScreen(getCarContext()))).build());
+        as.addAction(new Action.Builder().setTitle("Menü").setIcon(Icons.glyph("☰"))
+                .setOnClickListener(() -> getScreenManager().push(new MenuScreen(getCarContext()))).build());
         if (nav.active() || nav.busy)
-            as.addAction(new Action.Builder().setTitle("Bitir").setOnClickListener(() -> { nav.stop(); invalidate(); }).build());
+            as.addAction(new Action.Builder().setTitle("Bitir").setIcon(Icons.glyph("✕")).setOnClickListener(() -> { nav.stop(); invalidate(); }).build());
 
         NavigationTemplate.Builder b = new NavigationTemplate.Builder().setActionStrip(as.build());
 

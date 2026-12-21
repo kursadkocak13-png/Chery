@@ -36,6 +36,36 @@ final class Icons {
         return ic;
     }
 
+    /** Renkli yuvarlak simge (mod düğmesi gibi) */
+    static synchronized CarIcon badge(String g, int color) {
+        String key = "b" + g + color;
+        CarIcon ic = cache.get(key);
+        if (ic != null) return ic;
+        int s = 128;
+        Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(color); c.drawCircle(s / 2f, s / 2f, s * .46f, p);
+        p.setColor(Color.BLACK); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(s * .5f);
+        Paint.FontMetrics fm = p.getFontMetrics();
+        c.drawText(g, s / 2f, s / 2f - (fm.ascent + fm.descent) / 2, p);
+        ic = new CarIcon.Builder(IconCompat.createWithBitmap(b)).build();
+        cache.put(key, ic);
+        return ic;
+    }
+
+    /** Hazır resimden simge (tema küçük resimleri) */
+    static CarIcon bitmap(Bitmap b) { return new CarIcon.Builder(IconCompat.createWithBitmap(b)).build(); }
+
+    /** Araç ekranındaki liste satırı sınırı */
+    static int listLimit(androidx.car.app.CarContext c) {
+        try {
+            if (c.getCarAppApiLevel() >= 2)
+                return Math.max(3, c.getCarService(androidx.car.app.constraints.ConstraintManager.class).getContentLimit(androidx.car.app.constraints.ConstraintManager.CONTENT_LIMIT_TYPE_LIST));
+        } catch (Exception ignored) { }
+        return 6;
+    }
+
     /** OSRM manevrası → Android Auto manevrası (göstergeye/HUD'a da gider) */
     static Maneuver maneuver(Geo.Step s) {
         String t = s.type, m = s.mod;

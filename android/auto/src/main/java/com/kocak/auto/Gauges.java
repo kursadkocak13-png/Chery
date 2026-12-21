@@ -9,10 +9,13 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -21,21 +24,26 @@ import java.util.Locale;
  */
 final class Gauges {
     static final class Theme {
-        final String id, name, face, arc, needle, tick; final int font; final Integer col; final boolean mono;
-        Theme(String id, String name, String face, String arc, String needle, int font, String tick, Integer col, boolean mono) {
+        final String id, name, face, arc, needle, tick, layout; final int font; final Integer col; final boolean mono;
+        /** harita tonu (0 = tonsuz), ton gücü ve 3B eğim açısı */
+        final int tint; final float tintS, tilt;
+        Theme(String id, String name, String face, String arc, String needle, int font, String tick, Integer col, boolean mono, String layout, int tint, float tintS, float tilt) {
             this.id = id; this.name = name; this.face = face; this.arc = arc; this.needle = needle; this.font = font; this.tick = tick; this.col = col; this.mono = mono;
+            this.layout = layout; this.tint = tint; this.tintS = tintS; this.tilt = tilt;
         }
     }
 
     static final Theme[] THEMES = {
-        new Theme("neon", "Neon", "glass", "glow", null, 200, "line", null, false),
-        new Theme("spor", "Karbon Spor", "carbon", "solid", "sport", 800, "line", 0xFFFF2D4A, false),
-        new Theme("klasik", "Krom Klasik", "chrome", "thin", "classic", 300, "line", null, false),
-        new Theme("luks", "Lüks", "lux", "thin", "thin", 300, "fine", 0xFFD9B46A, false),
-        new Theme("retro", "Retro", "retro", "seg", null, 700, "none", 0xFFFFB020, true),
-        new Theme("hud", "HUD", "hud", "seg", null, 300, "dash", 0xFF3CF2FF, false),
-        new Theme("gece", "Gece Mavisi", "night", "glow", "thin", 200, "line", 0xFF6AA8FF, false),
-        new Theme("minimal", "Minimal", "minimal", "thin", null, 200, "line", null, false),
+        new Theme("neon", "Neon", "glass", "glow", null, 200, "line", null, false, "dial", 0xFF00C8FF, .35f, 48),
+        new Theme("spor", "Karbon Spor", "carbon", "solid", "sport", 800, "line", 0xFFFF2D4A, false, "dial", 0xFFFF4A5A, .22f, 50),
+        new Theme("klasik", "Krom Klasik", "chrome", "thin", "classic", 300, "line", null, false, "dial", 0, 0, 42),
+        new Theme("luks", "Lüks", "lux", "thin", "thin", 300, "fine", 0xFFD9B46A, false, "dial", 0xFFE0B870, .45f, 44),
+        new Theme("retro", "Retro", "retro", "seg", null, 700, "none", 0xFFFFB020, true, "dial", 0xFFFFA020, .8f, 40),
+        new Theme("hud", "HUD", "hud", "seg", null, 300, "dash", 0xFF3CF2FF, false, "dial", 0xFF30E8FF, .6f, 52),
+        new Theme("gece", "Gece Mavisi", "night", "glow", "thin", 200, "line", 0xFF6AA8FF, false, "dial", 0xFF4A7CFF, .55f, 46),
+        new Theme("pist", "Pist", "carbon", "seg", null, 800, "line", 0xFFFF7A1A, false, "pist", 0xFFFF8A3A, .18f, 50),
+        new Theme("minimal", "Minimal", "minimal", "thin", null, 200, "line", null, false, "minimal", 0, 0, 40),
+        new Theme("harita", "Harita", "glass", "glow", null, 700, "line", null, false, "map", 0xFF5AA0FF, .25f, 58),
     };
     static Theme theme(String id) { for (Theme t : THEMES) if (t.id.equals(id)) return t; return THEMES[0]; }
 
@@ -44,8 +52,8 @@ final class Gauges {
 
     /** Bir karede çizilecek değerler */
     static final class Frame {
-        double v, rpm, accel, coolant = Double.NaN, fuel = Double.NaN, cons = Double.NaN, avg = Double.NaN, range = Double.NaN, trip, limit = 120;
-        boolean noSpeed, rpmReal, demo; String consUnit = "L/100 km"; int gear;
+        double v, rpm, accel, coolant = Double.NaN, fuel = Double.NaN, cons = Double.NaN, avg = Double.NaN, range = Double.NaN, ambient = Double.NaN, trip, limit = 120;
+        boolean noSpeed, rpmReal, demo; String consUnit = "L/100 km", road = ""; int gear;
     }
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), tp = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -110,17 +118,17 @@ final class Gauges {
         switch (t.face) {
             case "carbon":
                 fill(Color.BLACK); p.setShader(carbonShader()); p.setAlpha(230); c.drawCircle(cx, cy, r * 1.06f, p);
-                fill(0); p.setShader(new RadialGradient(cx, cy - r * .4f, r * 1.1f, 0x14FFFFFF, 0x80000000, Shader.TileMode.CLAMP)); c.drawCircle(cx, cy, r * 1.06f, p);
+                fill(Color.BLACK); p.setShader(new RadialGradient(cx, cy - r * .4f, r * 1.1f, 0x14FFFFFF, 0x80000000, Shader.TileMode.CLAMP)); c.drawCircle(cx, cy, r * 1.06f, p);
                 stroke(r * .012f, a(ac, .8f)); p.setPathEffect(new DashPathEffect(new float[]{r * .03f, r * .025f}, 0)); c.drawCircle(cx, cy, r * 1.03f, p);
                 break;
             case "chrome":
-                fill(0); p.setShader(new RadialGradient(cx, cy, r, 0xE612141A, 0xBF040508, Shader.TileMode.CLAMP)); c.drawCircle(cx, cy, r * 1.02f, p);
+                fill(Color.BLACK); p.setShader(new RadialGradient(cx, cy, r, 0xE612141A, 0xBF040508, Shader.TileMode.CLAMP)); c.drawCircle(cx, cy, r * 1.02f, p);
                 stroke(r * .07f, 0); p.setShader(new LinearGradient(cx - r, cy - r, cx + r, cy + r,
                         new int[]{0xFFF4F6F8, 0xFF6C727C, 0xFFE6E9EE, 0xFF4A4F57, 0xFFC9CED6}, new float[]{0, .3f, .5f, .72f, 1}, Shader.TileMode.CLAMP));
                 c.drawCircle(cx, cy, r * 1.06f, p);
                 break;
             case "lux":
-                fill(0); p.setShader(new RadialGradient(cx, cy, r * 1.05f, 0xD916110A, 0x8C060503, Shader.TileMode.CLAMP)); c.drawCircle(cx, cy, r * 1.05f, p);
+                fill(Color.BLACK); p.setShader(new RadialGradient(cx, cy, r * 1.05f, 0xD916110A, 0x8C060503, Shader.TileMode.CLAMP)); c.drawCircle(cx, cy, r * 1.05f, p);
                 stroke(2.5f, a(0xD9B46A, .9f)); c.drawCircle(cx, cy, r * 1.05f, p);
                 stroke(1.2f, a(0xD9B46A, .45f)); c.drawCircle(cx, cy, r, p);
                 break;
@@ -138,11 +146,11 @@ final class Gauges {
                 stroke(1.5f, a(ac, .35f)); p.setPathEffect(new DashPathEffect(new float[]{2, 6}, 0)); c.drawCircle(cx, cy, r * .62f, p);
                 break;
             case "night":
-                fill(0); p.setShader(new RadialGradient(cx, cy - r * .3f, r * 1.1f, 0xD9121E40, 0x80030610, Shader.TileMode.CLAMP)); c.drawCircle(cx, cy, r * 1.08f, p);
+                fill(Color.BLACK); p.setShader(new RadialGradient(cx, cy - r * .3f, r * 1.1f, 0xD9121E40, 0x80030610, Shader.TileMode.CLAMP)); c.drawCircle(cx, cy, r * 1.08f, p);
                 stroke(2, a(ac, .4f)); p.setShadowLayer(r * .15f, 0, 0, ac); c.drawCircle(cx, cy, r * 1.08f, p);
                 break;
             default: // cam (neon)
-                fill(0); p.setShader(new RadialGradient(cx, cy, r * 1.08f, new int[]{0xDB03050A, 0x9903050A, 0x4003050A}, new float[]{.2f, .8f, 1}, Shader.TileMode.CLAMP));
+                fill(Color.BLACK); p.setShader(new RadialGradient(cx, cy, r * 1.08f, new int[]{0xDB03050A, 0x9903050A, 0x4003050A}, new float[]{.2f, .8f, 1}, Shader.TileMode.CLAMP));
                 c.drawCircle(cx, cy, r * 1.08f, p);
                 stroke(1.5f, 0x1AFFFFFF); c.drawCircle(cx, cy, r * 1.02f, p);
         }
@@ -214,7 +222,7 @@ final class Gauges {
             path.lineTo(cx - cp * r * wd, cy - sp * r * wd);
             path.close();
             fill(nc); p.setShadowLayer(r * .1f, 0, 0, nc); c.drawPath(path, p);
-            fill(0); p.setShader(new RadialGradient(cx - r * .02f, cy - r * .02f, r * .07f, t.needle.equals("classic") ? 0xFFE9EDF2 : 0xFF3A4250, 0xFF0D1016, Shader.TileMode.CLAMP));
+            fill(Color.BLACK); p.setShader(new RadialGradient(cx - r * .02f, cy - r * .02f, r * .07f, t.needle.equals("classic") ? 0xFFE9EDF2 : 0xFF3A4250, 0xFF0D1016, Shader.TileMode.CLAMP));
             c.drawCircle(cx, cy, r * .065f, p);
             stroke(1.5f, a(nc, .8f)); c.drawCircle(cx, cy, r * .065f, p);
         }
@@ -254,21 +262,28 @@ final class Gauges {
         text(c, "km/h", cx, cy + (nd ? r * .48f : r * .24f), r * .09f, 0xFF8592A8, 600);
         badge(c, cx, cy + (nd ? r * .6f : r * .42f), r);
         float y2 = cy + r * .84f;
-        if (mode.equals("eco")) {
+        if (over) {
+            // dış halka yanıp söner, alt satırda uyarı
+            if (blink) { stroke(r * .035f, 0xFFFF3030); p.setShadowLayer(r * .2f, 0, 0, 0xFFFF3030); c.drawCircle(cx, cy, r * 1.09f, p); }
+            text(c, "⚠ SINIR " + Math.round(d.limit), cx, y2 - r * .03f, r * .1f, 0xFFFF3030, 800);
+        } else if (d.noSpeed) {
+            text(c, "GPS bekleniyor", cx, y2 - r * .03f, r * .085f, 0xFFFFB020, 700);
+        } else if (mode.equals("eco")) {
             double f = Double.isNaN(d.cons) ? Double.NaN : clamp(1 - d.cons / 16, 0, 1);
             float w = r * .7f;
-            fill(0x1AFFFFFF); c.drawRect(cx - w / 2, y2 - r * .1f, cx + w / 2, y2 - r * .07f, p);
-            if (!Double.isNaN(f)) { fill(f > .5 ? 0xFF2FD189 : f > .3 ? 0xFFFFB020 : 0xFFFF5A36); c.drawRect(cx - w / 2, y2 - r * .1f, cx - w / 2 + (float) (w * f), y2 - r * .07f, p); }
-            text(c, "verimlilik", cx, y2 + r * .02f, r * .07f, 0xFF8592A8, 600);
+            fill(0x1AFFFFFF); c.drawRoundRect(cx - w / 2, y2 - r * .11f, cx + w / 2, y2 - r * .07f, r * .02f, r * .02f, p);
+            if (!Double.isNaN(f)) { fill(f > .5 ? 0xFF2FD189 : f > .3 ? 0xFFFFB020 : 0xFFFF5A36); p.setShadowLayer(r * .04f, 0, 0, p.getColor()); c.drawRoundRect(cx - w / 2, y2 - r * .11f, cx - w / 2 + (float) (w * f), y2 - r * .07f, r * .02f, r * .02f, p); }
+            text(c, "verimlilik", cx, y2 + r * .02f, r * .075f, 0xFF8592A8, 600);
         } else if (mode.equals("sport")) {
             double g = d.accel / 9.81;
-            text(c, (g >= 0 ? "+" : "") + num(g, 2) + " G", cx, y2 - r * .06f, r * .1f, Math.abs(g) > .3 ? ac : Color.WHITE, 800);
+            text(c, (g >= 0 ? "+" : "") + num(g, 2) + " G", cx, y2 - r * .06f, r * .11f, Math.abs(g) > .3 ? ac : Color.WHITE, 800);
             text(c, "ivme", cx, y2 + r * .05f, r * .07f, 0xFF8592A8, 600);
         } else {
-            text(c, !Double.isNaN(d.range) ? "Menzil " + Math.round(d.range) + " km" : "Yolculuk " + num(d.trip, 1) + " km", cx, y2 - r * .03f, r * .085f, 0xFFCFD8E8, 600);
+            String s = !d.road.isEmpty() ? d.road : !Double.isNaN(d.range) ? "Menzil " + Math.round(d.range) + " km" : "Yolculuk " + num(d.trip, 1) + " km";
+            tp.setTextSize(r * .09f); tp.setTypeface(face(600));
+            while (s.length() > 4 && tp.measureText(s) > r * 1.2f) s = s.substring(0, s.length() - 2) + "…";
+            text(c, s, cx, y2 - r * .03f, r * .09f, 0xFFCFD8E8, 600);
         }
-        if (d.noSpeed) text(c, "GPS bekleniyor", cx, cy - r * .42f, r * .075f, 0xFFFFB020, 600);
-        else if (over) text(c, "HIZ SINIRI " + Math.round(d.limit), cx, cy - r * .42f, r * .08f, 0xFFFF3030, 800);
     }
 
     // ---------- sağ: devir + motor sıcaklığı + depo + tüketim
@@ -324,16 +339,230 @@ final class Gauges {
         }
     }
 
+    // =====================================================================
+    // Tam yerleşim: verilen alana (Android Auto'nun boş bıraktığı alan) temanın düzenini çizer
+    // =====================================================================
+    void cockpit(Canvas c, Rect v, Frame f, long now, float dp) {
+        switch (t.layout) {
+            case "minimal": {
+                float pw = Math.min(v.width() * .27f, v.height() * .62f), ph = v.height() * .5f, py = v.bottom - ph - v.height() * .04f;
+                minimalLeft(c, v.left + v.width() * .02f, py, pw, ph, f);
+                minimalRight(c, v.right - pw - v.width() * .02f, py, pw, ph, f);
+                break;
+            }
+            case "pist": pist(c, v, f, now); break;
+            case "map": mapLayout(c, v, f, now, dp); break;
+            default: {
+                float r = Math.min(v.height() * .3f, v.width() * .16f);
+                float cy2 = v.bottom - r * 1.06f;
+                speedDial(c, v.left + r * 1.16f, cy2, r, f, (now / 400) % 2 == 0);
+                rpmDial(c, v.right - r * 1.16f, cy2, r, f, now);
+                // iki kadranın arasında yolculuk şeridi
+                float gap = v.width() - r * 4.7f;
+                if (gap > r * 1.2f) strip(c, v.centerX(), v.bottom - r * .27f, gap * .92f, r * .26f, f);
+            }
+        }
+    }
+
+    /** Alt orta bilgi şeridi: yolculuk, ortalama, dış sıcaklık */
+    private void strip(Canvas c, float cx, float cy, float w, float h, Frame f) {
+        List<String[]> it = new ArrayList<>();
+        it.add(new String[]{num(f.trip, 1), "km yolculuk"});
+        if (!Double.isNaN(f.avg)) it.add(new String[]{num(f.avg, 1), "ort. L/100"});
+        if (!Double.isNaN(f.ambient)) it.add(new String[]{Math.round(f.ambient) + "°C", "dış"});
+        if (!Double.isNaN(f.range)) it.add(new String[]{Math.round(f.range) + "", "km menzil"});
+        while (it.size() > 1 && w / it.size() < h * 3.4f) it.remove(it.size() - 1);   // sığmayanı at
+        float iw = Math.min(w / it.size(), h * 4.2f), x0 = cx - iw * it.size() / 2;
+        rf.set(x0, cy - h * .62f, x0 + iw * it.size(), cy + h * .62f);
+        fill(0xB0060910); c.drawRoundRect(rf, h * .62f, h * .62f, p);
+        stroke(1.2f, 0x1FFFFFFF); c.drawRoundRect(rf, h * .62f, h * .62f, p);
+        for (int i = 0; i < it.size(); i++) {
+            float x = x0 + iw * (i + .5f);
+            if (i > 0) { fill(0x26FFFFFF); c.drawRect(x - iw / 2 - .6f, cy - h * .3f, x - iw / 2 + .6f, cy + h * .3f, p); }
+            text(c, it.get(i)[0], x, cy - h * .13f, h * .46f, Color.WHITE, 700);
+            text(c, it.get(i)[1], x, cy + h * .3f, h * .25f, 0xFF8592A8, 600);
+        }
+    }
+
+    // ---------- PİST: yarış göstergesi (vites ışıkları, devir çubuğu, dijital paneller)
+    void pist(Canvas c, Rect v, Frame d, long now) {
+        int col = ac;
+        double k = d.rpm;
+        float W = v.width(), H = v.height(), L = v.left, T = v.top;
+        float u = Math.min(H, W * .56f);
+        // vites ışıkları
+        int n = 15; float lw = Math.min(W * .5f, u * 1.05f), x0 = v.centerX() - lw / 2, ly = T + u * .055f, cr = Math.min(lw / n * .34f, u * .021f);
+        boolean flash = k > 6200 && (now / 90) % 2 == 0;
+        rf.set(x0 - cr * 1.4f, ly - cr * 1.9f, x0 + lw + cr * 1.4f, ly + cr * 1.9f);
+        fill(0xC8040507); c.drawRoundRect(rf, cr * 1.9f, cr * 1.9f, p);
+        for (int i = 0; i < n; i++) {
+            double th = 1800 + i * 300; boolean on = k >= th;
+            int cc = flash ? 0xFF3A7BFF : i < 5 ? 0xFF2FD189 : i < 10 ? 0xFFFFB020 : 0xFFFF3048;
+            float x = x0 + (i + .5f) * lw / n;
+            if (on || flash) { fill(cc); p.setShadowLayer(cr * 1.6f, 0, 0, cc); }
+            else fill(0x18FFFFFF);
+            c.drawCircle(x, ly, cr, p);
+            if (on || flash) { fill(0x66FFFFFF); c.drawCircle(x - cr * .3f, ly - cr * .3f, cr * .35f, p); }
+        }
+        // devir çubuğu (parçalı)
+        float bw = Math.min(W * .62f, u * 1.35f), bx = v.centerX() - bw / 2, by = ly + u * .055f, bh = u * .045f;
+        int segs = 56; double fr = clamp(k / 7000, 0, 1);
+        for (int i = 0; i < segs; i++) {
+            float sx = bx + bw * i / segs, ex = bx + bw * (i + .78f) / segs;
+            double fi = (i + .5) / segs; boolean lit = fi <= fr, red = fi * 7000 >= 6000;
+            float hh = bh * (float) (.55 + .45 * fi);
+            int cc = lit ? (red ? 0xFFFF3048 : fi > .72 ? 0xFFFFB020 : col) : 0x1AFFFFFF;
+            fill(cc); if (lit) p.setShadowLayer(bh * .4f, 0, 0, cc);
+            c.drawRect(sx, by + bh - hh, ex, by + bh, p);
+        }
+        for (int i = 1; i <= 7; i++) text(c, String.valueOf(i), bx + bw * i / 7f - bw / segs * .5f, by + bh + u * .028f, u * .026f, i >= 6 ? 0xFFFF5A6A : 0xFF8592A8, 800);
+
+        // sol panel: hız
+        float pw = Math.min(W * .25f, u * .58f), ph = Math.min(H * .5f, u * .5f), py = v.bottom - ph - u * .035f, px = L + u * .03f;
+        racePanel(c, px, py, pw, ph, col);
+        boolean over = d.v > d.limit && !d.noSpeed && (now / 400) % 2 == 0;
+        text(c, d.noSpeed ? "--" : String.valueOf(Math.round(d.v)), px + pw / 2, py + ph * .4f, ph * .44f, over ? 0xFFFF3030 : Color.WHITE, 900);
+        text(c, "KM/H", px + pw / 2, py + ph * .67f, ph * .07f, 0xFF8592A8, 800);
+        // üst köşe: mod; alt satır: vites ve G
+        text(c, modeName(mode), px + pw - ph * .06f, py + ph * .075f, ph * .06f, col, 900, Paint.Align.RIGHT);
+        float yy = py + ph * .86f;
+        fill(0x14FFFFFF); c.drawRect(px + pw * .08f, yy - ph * .1f, px + pw * .92f, yy - ph * .1f + 1.5f, p);
+        text(c, "VİTES", px + pw * .1f, yy, ph * .05f, 0xFF8592A8, 800, Paint.Align.LEFT);
+        text(c, d.gear <= 0 ? "N" : String.valueOf(d.gear), px + pw * .1f + ph * .17f, yy, ph * .11f, col, 900, Paint.Align.LEFT);
+        double g = d.accel / 9.81;
+        text(c, num(Math.abs(g), 2) + " G", px + pw * .9f, yy, ph * .08f, Math.abs(g) > .3 ? col : Color.WHITE, 800, Paint.Align.RIGHT);
+        if (over) text(c, "⚠ SINIR " + Math.round(d.limit), px + pw / 2, py + ph * .075f, ph * .055f, 0xFFFF3030, 800);
+
+        // sağ panel: devir + motor + depo + tüketim
+        float qx = v.right - pw - u * .03f;
+        racePanel(c, qx, py, pw, ph, col);
+        text(c, String.valueOf(Math.round(k / 50) * 50), qx + pw / 2, py + ph * .16f, ph * .17f, k > 6000 ? 0xFFFF3048 : Color.WHITE, 900);
+        text(c, d.rpmReal ? "RPM" : "RPM · TAHMİNİ", qx + pw / 2, py + ph * .29f, ph * .05f, 0xFF8592A8, 800);
+        Object[][] rows = {
+            {"MOTOR", Double.isNaN(d.coolant) ? "--" : Math.round(d.coolant) + "°C", Double.isNaN(d.coolant) ? Double.NaN : (d.coolant - 50) / 80, !Double.isNaN(d.coolant) && d.coolant > 110},
+            {"DEPO", Double.isNaN(d.fuel) ? "--" : "%" + Math.round(d.fuel) + (Double.isNaN(d.range) ? "" : " · " + Math.round(d.range) + " km"), Double.isNaN(d.fuel) ? Double.NaN : d.fuel / 100, !Double.isNaN(d.fuel) && d.fuel < 12},
+            {"TÜKETİM", Double.isNaN(d.cons) ? "--" : num(d.cons, 1) + " " + d.consUnit, Double.isNaN(d.cons) ? Double.NaN : d.cons / 20, !Double.isNaN(d.cons) && d.cons > 15},
+        };
+        for (int i = 0; i < rows.length; i++) {
+            float ry = py + ph * (.43f + i * .19f), rx = qx + pw * .08f, rw = pw * .84f;
+            boolean warn = (Boolean) rows[i][3];
+            text(c, (String) rows[i][0], rx, ry, ph * .05f, 0xFF8592A8, 800, Paint.Align.LEFT);
+            text(c, (String) rows[i][1], rx + rw, ry, ph * .062f, warn ? 0xFFFF5A6A : Color.WHITE, 800, Paint.Align.RIGHT);
+            double fv = (Double) rows[i][2];
+            fill(0x1AFFFFFF); c.drawRect(rx, ry + ph * .05f, rx + rw, ry + ph * .068f, p);
+            if (!Double.isNaN(fv)) { fill(warn ? 0xFFFF3048 : col); p.setShadowLayer(ph * .02f, 0, 0, p.getColor()); c.drawRect(rx, ry + ph * .05f, rx + rw * (float) clamp(fv, 0, 1), ry + ph * .068f, p); }
+        }
+    }
+
+    private void racePanel(Canvas c, float x, float y, float w, float h, int col) {
+        float rr = h * .07f;
+        rf.set(x, y, x + w, y + h);
+        fill(Color.BLACK); p.setShader(carbonShader()); p.setAlpha(225); c.drawRoundRect(rf, rr, rr, p);
+        fill(Color.BLACK); p.setShader(new LinearGradient(0, y, 0, y + h, 0x22FFFFFF, 0x99000000, Shader.TileMode.CLAMP)); c.drawRoundRect(rf, rr, rr, p);
+        stroke(1.5f, 0x26FFFFFF); c.drawRoundRect(rf, rr, rr, p);
+        // üst köşede renkli çizgi
+        stroke(h * .012f, col); p.setStrokeCap(Paint.Cap.BUTT); p.setShadowLayer(h * .03f, 0, 0, col);
+        c.drawLine(x + rr, y + 1, x + w * .38f, y + 1, p);
+    }
+
+    // ---------- HARİTA: harita önde, küçük baloncuklar
+    void mapLayout(Canvas c, Rect v, Frame d, long now, float dp) {
+        float u = Math.min(v.height(), v.width() * .56f), r = u * .15f, cy = v.bottom - r * 1.25f;
+        boolean over = d.v > d.limit && !d.noSpeed;
+        float sx = v.left + r * 1.25f, rx = v.right - r * 1.25f;
+        bubble(c, sx, cy, r, d.noSpeed ? "--" : String.valueOf(Math.round(d.v)), "km/h", d.v / 200, over && (now / 400) % 2 == 0 ? 0xFFFF3030 : ac);
+        bubble(c, rx, cy, r, num(d.rpm / 1000, 1), d.rpmReal ? "×1000 rpm" : "×1000 · tahmini", d.rpm / 7000, d.rpm > 6000 ? 0xFFFF3048 : ac);
+        // hızın yanında yatay bilgi hapı
+        List<String> chips = new ArrayList<>();
+        chips.add((mode.equals("eco") ? "🍃 " : mode.equals("sport") ? "⚡ " : "") + modeName(mode));
+        if (!Double.isNaN(d.coolant)) chips.add("🌡 " + Math.round(d.coolant) + "°C");
+        if (!Double.isNaN(d.fuel)) chips.add("⛽ %" + Math.round(d.fuel));
+        if (!Double.isNaN(d.cons)) chips.add("💧 " + num(d.cons, 1));
+        float hx = sx + r * 1.35f, hy = cy + r * .45f, chH = r * .42f;
+        tp.setTextSize(chH * .5f); tp.setTypeface(face(700));
+        for (int i = 0; i < chips.size(); i++) {
+            String s = chips.get(i);
+            float w = tp.measureText(s) + chH * .9f;
+            if (hx + w > rx - r * 1.2f) break;
+            rf.set(hx, hy - chH / 2, hx + w, hy + chH / 2);
+            fill(i == 0 ? a(ac, .9f) : 0xE0060910); c.drawRoundRect(rf, chH / 2, chH / 2, p);
+            if (i != 0) { stroke(1.2f, 0x22FFFFFF); c.drawRoundRect(rf, chH / 2, chH / 2, p); }
+            text(c, s, hx + w / 2, hy, chH * .5f, i == 0 ? Color.BLACK : Color.WHITE, 700);
+            hx += w + chH * .25f;
+        }
+    }
+
+    private void bubble(Canvas c, float x, float y, float r, String val, String unit, double f, int col) {
+        fill(0xFF000000); p.setShadowLayer(r * .25f, 0, r * .08f, 0x99000000); c.drawCircle(x, y, r * .99f, p);
+        fill(Color.BLACK); p.setShader(new RadialGradient(x, y - r * .3f, r * 1.2f, 0xFF161C28, 0xFF040508, Shader.TileMode.CLAMP)); c.drawCircle(x, y, r, p);
+        stroke(r * .085f, 0x16FFFFFF); arc(c, x, y, r * .86f, 135, 270);
+        stroke(r * .085f, col); p.setShadowLayer(r * .12f, 0, 0, col); arc(c, x, y, r * .86f, 135, (float) (270 * clamp(f, 0, 1)));
+        text(c, val, x, y - r * .05f, r * .56f, Color.WHITE, 700);
+        text(c, unit, x, y + r * .42f, r * .15f, 0xFF8592A8, 600);
+    }
+
+    // ---------- tema küçük resmi (araç ekranındaki tema listesi ve telefon için)
+    Bitmap thumb(String themeId, String m, int size) {
+        Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        setup(themeId, m);
+        float s = size;
+        rf.set(0, 0, s, s);
+        fill(Color.BLACK); p.setShader(new LinearGradient(0, 0, s, s, 0xFF141A26, 0xFF06080D, Shader.TileMode.CLAMP)); c.drawRoundRect(rf, s * .16f, s * .16f, p);
+        // birkaç yol çizgisi (harita hissi)
+        stroke(s * .05f, a(t.tint != 0 ? t.tint : 0xFFFFFF, .18f)); c.drawLine(-s * .1f, s * .75f, s * 1.1f, s * .3f, p);
+        stroke(s * .025f, a(t.tint != 0 ? t.tint : 0xFFFFFF, .12f)); c.drawLine(s * .25f, -s * .1f, s * .45f, s * 1.1f, p);
+        Frame f = new Frame(); f.v = 87; f.rpm = 3100; f.coolant = 90; f.fuel = 64; f.cons = 6.2; f.range = 420; f.gear = 4; f.rpmReal = true;
+        switch (t.layout) {
+            case "pist": {
+                int n = 9; float lw = s * .8f, x0 = s * .1f;
+                for (int i = 0; i < n; i++) { int cc = i < 3 ? 0xFF2FD189 : i < 6 ? 0xFFFFB020 : 0xFFFF3048; fill(i < 6 ? cc : 0x22FFFFFF); c.drawCircle(x0 + (i + .5f) * lw / n, s * .16f, s * .035f, p); }
+                racePanel(c, s * .14f, s * .3f, s * .72f, s * .56f, ac);
+                text(c, "87", s / 2, s * .53f, s * .3f, Color.WHITE, 900);
+                text(c, "KM/H", s / 2, s * .74f, s * .06f, ac, 800);
+                break;
+            }
+            case "map":
+                bubble(c, s * .5f, s * .52f, s * .34f, "87", "km/h", .44, ac);
+                break;
+            case "minimal":
+                panel(c, s * .12f, s * .18f, s * .76f, s * .64f, s * .06f);
+                text(c, "87", s / 2, s * .44f, s * .3f, Color.WHITE, 200);
+                text(c, "km/h · " + modeName(mode), s / 2, s * .66f, s * .065f, ac, 700);
+                break;
+            default:
+                speedDial(c, s / 2, s * .53f, s * .4f, f, false);
+        }
+        return b;
+    }
+
     // ---------- mod değişim yazısı
     void splash(Canvas c, float w, float h, float p01) {
         float alpha = p01 < .15f ? p01 / .15f : p01 > .7f ? (1 - p01) / .3f : 1;
         float sc = p01 < .15f ? 1.4f - .4f * (p01 / .15f) : 1 - .04f * Math.max(0, p01 - .7f) / .3f;
+        // koyu bant ve renk parlaması
+        float by = h * .5f, bh = h * .34f;
+        fill(Color.BLACK); p.setShader(new LinearGradient(0, by - bh / 2, 0, by + bh / 2, new int[]{0, a(0xFF000000, .78f * alpha), a(0xFF000000, .78f * alpha), 0}, new float[]{0, .25f, .75f, 1}, Shader.TileMode.CLAMP));
+        c.drawRect(0, by - bh / 2, w, by + bh / 2, p);
+        // hız çizgileri: soldan sağa akar
+        java.util.Random rnd = new java.util.Random(7);
+        for (int i = 0; i < 18; i++) {
+            float yy = by - bh * .42f + rnd.nextFloat() * bh * .84f, len = w * (.12f + rnd.nextFloat() * .25f);
+            float x = (rnd.nextFloat() + p01 * (1.5f + rnd.nextFloat())) % 1.4f * w - len;
+            stroke(h * (.002f + rnd.nextFloat() * .004f), a(ac, alpha * (.25f + rnd.nextFloat() * .5f)));
+            c.drawLine(x, yy, x + len, yy, p);
+        }
+        // ince renkli çizgiler (bandın üstü ve altı)
+        stroke(h * .004f, a(ac, alpha)); p.setShadowLayer(h * .015f, 0, 0, a(ac, alpha)); p.setStrokeCap(Paint.Cap.BUTT);
+        float lw = w * .5f * Math.min(1, p01 / .25f);
+        c.drawLine(w / 2 - lw / 2, by - bh * .36f, w / 2 + lw / 2, by - bh * .36f, p);
+        c.drawLine(w / 2 - lw / 2, by + bh * .36f, w / 2 + lw / 2, by + bh * .36f, p);
         c.save(); c.scale(sc, sc, w / 2, h / 2);
-        tp.setShadowLayer(h * .04f, 0, 0, ac);
+        tp.setShadowLayer(h * .04f, 0, 0, a(ac, alpha * .9f));
         tp.setTextSkewX(-.2f);
-        text(c, modeName(mode), w / 2, h * .46f, h * .2f, a(Color.WHITE, alpha), 900);
+        text(c, modeName(mode), w / 2, h * .47f, h * .19f, a(Color.WHITE, alpha), 900);
         tp.setTextSkewX(0); tp.clearShadowLayer();
-        text(c, mode.equals("eco") ? "VERİMLİ SÜRÜŞ" : mode.equals("sport") ? "TAM PERFORMANS" : "DENGELİ", w / 2, h * .6f, h * .04f, a(ac, alpha), 700);
+        text(c, mode.equals("eco") ? "VERİMLİ SÜRÜŞ" : mode.equals("sport") ? "TAM PERFORMANS" : "DENGELİ SÜRÜŞ", w / 2, h * .6f, h * .04f, a(ac, alpha), 800);
         c.restore();
     }
 }

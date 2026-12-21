@@ -162,6 +162,15 @@ final class Nav implements Data.Listener {
         } catch (Exception ignored) { }
     }
 
+    void nearby(String kind, java.util.function.Consumer<List<Geo.Place>> done, java.util.function.Consumer<String> fail) {
+        if (!d.hasPos) { fail.accept("Konum bekleniyor"); return; }
+        final double la = d.lat, lo = d.lon;
+        net.execute(() -> {
+            try { List<Geo.Place> r = Geo.nearby(kind, la, lo); main.post(() -> done.accept(r)); }
+            catch (Exception e) { main.post(() -> fail.accept("Arama yapılamadı — internet bağlantısını kontrol edin")); }
+        });
+    }
+
     void search(String q, java.util.function.Consumer<List<Geo.Place>> done, java.util.function.Consumer<String> fail) {
         final double la = d.lat, lo = d.lon; final boolean has = d.hasPos;
         net.execute(() -> {

@@ -270,9 +270,13 @@ Ambiyans aydınlatma ve sürüş modu aracın kendi sisteminde; Sistem sayfası 
 
 Telefona kurulup Android Auto ile araç ekranına yansıyan sürüm (`android/auto`, paket `com.kocak.auto`). Araca APK kurmaya gerek yoktur.
 
-- **Harita ekranı:** gidiş yönü yukarı karanlık harita (CARTO/OSM, önbellekli), üstünde yarı saydam hız ve devir kadranları; devir kadranında motor sıcaklığı, depo, anlık/ortalama tüketim ve menzil.
-- **8 tema** (Neon, Karbon Spor, Krom Klasik, Lüks, Retro, HUD, Gece Mavisi, Minimal) ve **ECO / NORMAL / SPORT** modları (renk, ibre süpürme, geçiş animasyonu, sesli bildirim).
-- **Navigasyon:** adres arama (OpenStreetMap), rota (OSRM), Türkçe sesli yön tarifi, yeniden rota, son gidilenler. Dönüş bilgisi Android Auto'ya da gönderilir (destekleyen araçlarda göstergede görünür).
-- **OBD (ELM327 Bluetooth):** telefona bağlanır; gerçek devir, hız, motor sıcaklığı, depo yüzdesi ve tüketim. Adaptör yoksa devir hızdan tahmin edilir.
-- **Telefon ekranı:** izinler, OBD adaptörü seçimi, tema/mod, kadran önizlemesi ve Android Auto kurulum adımları.
+- **3B harita:** eğik (perspektif) gidiş yönü yukarı harita (CARTO/OSM, önbellekli); harita rengi temaya ve sürüş moduna göre boyanır, ufukta sis, parlayan rota, sıradaki manevra noktası, hedef iğnesi, gölgeli araç oku.
+- **10 tema:** Neon, Karbon Spor, Krom Klasik, Lüks, Retro, HUD, Gece Mavisi, **Pist** (vites ışıkları, parçalı devir çubuğu, karbon yarış panelleri, vites ve G), Minimal, **Harita** (harita önde, küçük hız/devir baloncukları ve bilgi hapları).
+- **ECO / NORMAL / SPORT:** renk, harita tonu, ibre tepkisi, ECO verimlilik çubuğu, SPORT ivme (G), devirle artan kırmızı kenar parlaması, vites uyarısı; geçişte hız çizgili animasyon ve sesli bildirim.
+- **Göstergeler:** hız, devir, motor sıcaklığı, depo, anlık/ortalama tüketim, menzil, yolculuk, dış sıcaklık, bulunulan yol adı, hız uyarısı.
+- **Araç ekranı menüsü:** küçük resimli tema listesi, canlı araç bilgisi (OBD) ve yolculuk sıfırlama, sesli yönlendirme anahtarı, hız uyarısı sınırı.
+- **Navigasyon:** adres arama, yakındaki benzinlik / otopark / yemek, son gidilenler, OSRM rota, Türkçe sesli yön tarifi, yeniden rota; dönüş bilgisi Android Auto'ya da gönderilir.
+- **OBD (ELM327 Bluetooth):** telefona bağlanır; gerçek devir, hız, motor sıcaklığı, depo yüzdesi, tüketim, dış sıcaklık. Adaptör yoksa devir hızdan tahmin edilir.
+- **Telefon ekranı:** canlı önizleme, mod ve tema seçimi, ayarlar, OBD adaptörü, Android Auto kurulum adımları.
 - Play Store dışı kurulduğu için Android Auto'da *Geliştirici ayarları → Bilinmeyen kaynaklar* açılmalıdır.
+- Tasarım kontrolü: `src/test` altındaki Robolectric testleri her tema ve mod için ekran görüntüsü üretir ve Android Auto şablonlarını kütüphane kurallarına göre doğrular.
