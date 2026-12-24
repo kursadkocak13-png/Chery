@@ -107,6 +107,7 @@ final class Obd {
             double iat = 25;
             boolean mafOk = true;
             while (run) {
+                if (d.wantDtc || n % 900 == 450) { d.wantDtc = false; readDtc(in, out); }
                 Integer sp = pid(cmd(in, out, "010D", 2000), "0D", 1);
                 Integer rp = pid(cmd(in, out, "010C", 2000), "0C", 2);
                 double rpm = rp == null ? 0 : rp / 4.0;
@@ -116,6 +117,7 @@ final class Obd {
                     if (mafOk) { Integer m = pid(cmd(in, out, "0110", 2000), "10", 2); if (m != null) maf = m / 100.0; else mafOk = false; }
                     if (maf == null) {
                         Integer map = pid(cmd(in, out, "010B", 2000), "0B", 1);
+                        if (map != null) d.obdExtra(null, null, null, (double) map, null, null, null);
                         if (n % 20 == 0) { Integer t = pid(cmd(in, out, "010F", 2000), "0F", 1); if (t != null) iat = t - 40.0; }
                         // 1.6 L motor, hacimsel verim ~%85 (hız-yoğunluk yöntemi)
                         if (map != null && rpm > 0) maf = rpm / 120.0 * (map * 1000.0 * 1.598e-3 * 0.85) / (287.05 * (iat + 273.15)) * 1000.0;
@@ -127,6 +129,18 @@ final class Obd {
                     Integer f = pid(cmd(in, out, "012F", 2000), "2F", 1); if (f != null) fuel = f * 100.0 / 255.0;
                     Integer a = pid(cmd(in, out, "0146", 2000), "46", 1); if (a != null) amb = a - 40.0;
                 }
+                if (n % 4 == 1) {
+                    Integer ld = pid(cmd(in, out, "0104", 2000), "04", 1);
+                    Integer tp = pid(cmd(in, out, "0111", 2000), "11", 1);
+                    d.obdExtra(null, ld == null ? null : ld * 100.0 / 255, tp == null ? null : tp * 100.0 / 255, null, null, null, null);
+                }
+                if (n % 25 == 12) {
+                    Integer v = pid(cmd(in, out, "0142", 2000), "42", 2);
+                    Integer br = pid(cmd(in, out, "0133", 2000), "33", 1);
+                    Integer ct = pid(cmd(in, out, "013C", 2000), "3C", 2);
+                    Integer st = pid(cmd(in, out, "0101", 2000), "01", 1);
+                    d.obdExtra(v == null ? null : v / 1000.0, null, null, null, br == null ? null : (double) br, ct == null ? null : ct / 10.0 - 40, st);
+                }
                 n++;
                 d.obdData(sp == null ? null : (double) sp, rp == null ? null : rpm, coolant, fuel, lph, amb);
             }
@@ -134,6 +148,44 @@ final class Obd {
             try { s.close(); } catch (IOException ignored) { }
             sock = null;
         }
+    }
+
+    /** Kayıtlı arıza kodlarını okur (mod 03). Silme bilerek yok: arızayı gizlemek güvenli değil. */
+    private void readDtc(InputStream in, OutputStream out) {
+        try {
+            String r = cmd(in, out, "03", 5000);
+            d.obdDtcs(parseDtc(r));
+        } catch (Exception ignored) { }
+    }
+
+    static java.util.List<String> parseDtc(String r) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (r.contains("NO DATA")) return out;
+        StringBuilder hex = new StringBuilder();
+        for (String line : r.split("[\\r\\n]+")) {
+            String raw = line.trim();
+            boolean frame = raw.matches("^[0-9A-F]:.*");          // çok çerçeveli yanıt: "0: ...", "1: ..."
+            String l = (frame ? raw.substring(2) : raw).replaceAll("[^0-9A-F]", "");
+            if (!frame && !raw.contains(" ") && l.length() <= 3) continue;   // "00A" gibi uzunluk satırı
+            int i = hex.length() == 0 ? l.indexOf("43") : -1;
+            if (i >= 0) l = l.substring(i + 2);
+            else if (hex.length() == 0) continue;
+            hex.append(l);
+        }
+        String h = hex.toString();
+        // CAN: ilk bayt kod sayısı olabilir
+        if (h.length() >= 2) {
+            int cnt = Integer.parseInt(h.substring(0, 2), 16), end = 2 + cnt * 4;
+            // geri kalanı yalnızca dolgu (00) ise ilk bayt sayıdır
+            if (end <= h.length() && h.substring(end).matches("0*") && (h.length() - 2) % 4 != 0 || end == h.length()) h = h.substring(2, end);
+        }
+        for (int i = 0; i + 4 <= h.length(); i += 4) {
+            int a = Integer.parseInt(h.substring(i, i + 2), 16), b = Integer.parseInt(h.substring(i + 2, i + 4), 16);
+            if (a == 0 && b == 0) continue;
+            String code = "PCBU".charAt(a >> 6) + Integer.toString((a >> 4) & 3) + Integer.toHexString(a & 15).toUpperCase() + String.format("%02X", b);
+            if (!out.contains(code)) out.add(code);
+        }
+        return out;
     }
 
     /** Komutu gönderip '>' istemine kadar okur */

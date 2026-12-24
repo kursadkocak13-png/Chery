@@ -158,7 +158,7 @@ public final class PhoneActivity extends Activity implements Data.Listener {
         sc.addView(button("Yolculuk sayaçlarını sıfırla", false, v -> d.resetTrip()));
 
         // ---- OBD
-        LinearLayout oc = card(col, "OBD adaptörü", "Gerçek devir, motor sıcaklığı, depo ve tüketim için");
+        LinearLayout oc = card(col, "OBD adaptörü", "Gerçek devir, motor sıcaklığı, depo, turbo, akü ve arıza kodları");
         obdSt = text("", 14, SOFT, false);
         obdSt.setPadding(0, 0, 0, dp(8));
         oc.addView(obdSt);
@@ -266,7 +266,15 @@ public final class PhoneActivity extends Activity implements Data.Listener {
             case "error": st = "Bağlanamadı: " + d.obdMsg + " (kontak açıkken kendiliğinden yeniden dener)"; break;
             default: st = "";
         }
-        obdSt.setText(saved.isEmpty() ? "Adaptör seçilmedi — devir hızdan tahmin ediliyor" : (d.obdName.isEmpty() ? saved : d.obdName) + " — " + st);
+        StringBuilder ex = new StringBuilder();
+        if (d.obdFresh()) {
+            if (!Double.isNaN(d.volt)) ex.append("\nAkü: ").append(Gauges.num(d.volt, 1)).append(" V").append(d.lowVolt() ? " — DÜŞÜK, şarjı kontrol ettirin" : " ✓");
+            double bo = d.boost();
+            if (!Double.isNaN(bo)) ex.append("\nTurbo: ").append(bo >= 0 ? "+" : "").append(Gauges.num(bo, 2)).append(" bar");
+            java.util.List<String> dl = d.dtcs;
+            if (dl != null) ex.append("\nArıza kodları: ").append(dl.isEmpty() ? (d.mil ? "lamba yanık, kod yok" : "kayıtlı arıza yok ✓") : android.text.TextUtils.join(", ", dl) + " — servise danışın");
+        }
+        obdSt.setText((saved.isEmpty() ? "Adaptör seçilmedi — devir hızdan tahmin ediliyor" : (d.obdName.isEmpty() ? saved : d.obdName) + " — " + st) + ex);
 
         double sp = d.speed();
         StringBuilder l = new StringBuilder();
@@ -424,6 +432,8 @@ public final class PhoneActivity extends Activity implements Data.Listener {
             f.cons = d.consumption(); if (Double.isNaN(f.cons) && demo) f.cons = 6.2; f.consUnit = d.consUnit(); f.avg = d.avgL100(); f.range = d.range();
             if (demo) { f.range = 420; f.ambient = 14; }
             f.limit = d.limit();
+            if (d.obdFresh()) { f.volt = d.volt; f.boost = d.boost(); f.mil = d.mil; f.dtc = Math.max(0, d.dtcCount); f.lowVolt = d.lowVolt(); }
+            else if (demo) { f.volt = 14.2; f.boost = .45; }
             g.cockpit(c, new Rect(0, 0, (int) w, (int) h), f, now, den * .62f);
         }
     }

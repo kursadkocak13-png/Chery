@@ -216,6 +216,7 @@ final class Renderer implements SurfaceCallback, Tiles.Ready {
         f.ambient = d.obdFresh() ? d.ambient : Double.NaN;
         f.cons = d.consumption(); f.consUnit = d.consUnit(); f.avg = d.avgL100(); f.range = d.range(); f.trip = d.tripKm;
         f.limit = d.limit();
+        if (d.obdFresh()) { f.volt = d.volt; f.boost = d.boost(); f.load = d.load; f.mil = d.mil; f.dtc = Math.max(0, d.dtcCount); f.lowVolt = d.lowVolt(); }
         Geo.Progress pg = nav.prog; Geo.Route rt = nav.route;
         if (rt != null && pg != null && pg.step > 0 && pg.step - 1 < rt.steps.size()) f.road = rt.steps.get(pg.step - 1).name;
         // ibre süpürme (açılış, tema ve mod değişimi)

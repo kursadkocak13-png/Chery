@@ -54,6 +54,8 @@ final class Gauges {
     static final class Frame {
         double v, rpm, accel, coolant = Double.NaN, fuel = Double.NaN, cons = Double.NaN, avg = Double.NaN, range = Double.NaN, ambient = Double.NaN, trip, limit = 120;
         boolean noSpeed, rpmReal, demo; String consUnit = "L/100 km", road = ""; int gear;
+        double volt = Double.NaN, boost = Double.NaN, load = Double.NaN;
+        boolean mil, lowVolt; int dtc;
     }
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), tp = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -343,6 +345,7 @@ final class Gauges {
     // Tam yerleşim: verilen alana (Android Auto'nun boş bıraktığı alan) temanın düzenini çizer
     // =====================================================================
     void cockpit(Canvas c, Rect v, Frame f, long now, float dp) {
+        alerts(c, v, f, now);
         switch (t.layout) {
             case "minimal": {
                 float pw = Math.min(v.width() * .27f, v.height() * .62f), ph = v.height() * .5f, py = v.bottom - ph - v.height() * .04f;
@@ -364,10 +367,33 @@ final class Gauges {
         }
     }
 
+    /** Üst ortada uyarı hapları: arıza lambası, akü, hararet, yakıt */
+    void alerts(Canvas c, Rect v, Frame f, long now) {
+        List<String> al = new ArrayList<>();
+        if (f.mil) al.add("⚠ MOTOR ARIZA LAMBASI" + (f.dtc > 0 ? " · " + f.dtc + " kod" : ""));
+        if (f.lowVolt) al.add("🔋 ŞARJ DÜŞÜK " + (Double.isNaN(f.volt) ? "" : num(f.volt, 1) + " V"));
+        if (!Double.isNaN(f.coolant) && f.coolant > 110) al.add("🌡 HARARET " + Math.round(f.coolant) + "°C");
+        if (!Double.isNaN(f.fuel) && f.fuel < 10) al.add("⛽ YAKIT AZ %" + Math.round(f.fuel));
+        if (al.isEmpty()) return;
+        float u = Math.min(v.height(), v.width() * .56f), h = u * .068f, y = v.top + (t.layout.equals("pist") ? u * .2f : u * .05f);
+        boolean blink = (now / 600) % 2 == 0;
+        tp.setTextSize(h * .46f); tp.setTypeface(face(800));
+        for (String s : al) {
+            float w = tp.measureText(s) + h * 1.2f;
+            rf.set(v.centerX() - w / 2, y, v.centerX() + w / 2, y + h);
+            fill(blink ? 0xF0B3141E : 0xF07A0E16); p.setShadowLayer(h * .4f, 0, 0, 0x88FF2030); c.drawRoundRect(rf, h / 2, h / 2, p);
+            stroke(1.5f, 0x66FF8A90); c.drawRoundRect(rf, h / 2, h / 2, p);
+            text(c, s, v.centerX(), y + h / 2, h * .46f, Color.WHITE, 800);
+            y += h * 1.2f;
+        }
+    }
+
     /** Alt orta bilgi şeridi: yolculuk, ortalama, dış sıcaklık */
     private void strip(Canvas c, float cx, float cy, float w, float h, Frame f) {
         List<String[]> it = new ArrayList<>();
+        if (mode.equals("sport") && !Double.isNaN(f.boost)) it.add(new String[]{(f.boost >= 0 ? "+" : "") + num(f.boost, 2), "bar turbo"});
         it.add(new String[]{num(f.trip, 1), "km yolculuk"});
+        if (!Double.isNaN(f.volt)) it.add(new String[]{num(f.volt, 1) + " V", "akü"});
         if (!Double.isNaN(f.avg)) it.add(new String[]{num(f.avg, 1), "ort. L/100"});
         if (!Double.isNaN(f.ambient)) it.add(new String[]{Math.round(f.ambient) + "°C", "dış"});
         if (!Double.isNaN(f.range)) it.add(new String[]{Math.round(f.range) + "", "km menzil"});
@@ -442,9 +468,12 @@ final class Gauges {
             {"MOTOR", Double.isNaN(d.coolant) ? "--" : Math.round(d.coolant) + "°C", Double.isNaN(d.coolant) ? Double.NaN : (d.coolant - 50) / 80, !Double.isNaN(d.coolant) && d.coolant > 110},
             {"DEPO", Double.isNaN(d.fuel) ? "--" : "%" + Math.round(d.fuel) + (Double.isNaN(d.range) ? "" : " · " + Math.round(d.range) + " km"), Double.isNaN(d.fuel) ? Double.NaN : d.fuel / 100, !Double.isNaN(d.fuel) && d.fuel < 12},
             {"TÜKETİM", Double.isNaN(d.cons) ? "--" : num(d.cons, 1) + " " + d.consUnit, Double.isNaN(d.cons) ? Double.NaN : d.cons / 20, !Double.isNaN(d.cons) && d.cons > 15},
+            {"TURBO", Double.isNaN(d.boost) ? "--" : (d.boost >= 0 ? "+" : "") + num(d.boost, 2) + " bar", Double.isNaN(d.boost) ? Double.NaN : (d.boost + .3) / 1.8, false},
         };
+        if (Double.isNaN(d.boost)) rows = java.util.Arrays.copyOf(rows, 3);
+        float step = rows.length > 3 ? .145f : .19f;
         for (int i = 0; i < rows.length; i++) {
-            float ry = py + ph * (.43f + i * .19f), rx = qx + pw * .08f, rw = pw * .84f;
+            float ry = py + ph * (.43f + i * step), rx = qx + pw * .08f, rw = pw * .84f;
             boolean warn = (Boolean) rows[i][3];
             text(c, (String) rows[i][0], rx, ry, ph * .05f, 0xFF8592A8, 800, Paint.Align.LEFT);
             text(c, (String) rows[i][1], rx + rw, ry, ph * .062f, warn ? 0xFFFF5A6A : Color.WHITE, 800, Paint.Align.RIGHT);

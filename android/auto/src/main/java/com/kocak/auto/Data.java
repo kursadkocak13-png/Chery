@@ -115,6 +115,30 @@ final class Data implements LocationListener {
         obdState = "data";
         fire();
     }
+    // ---------- ek motor verileri (OBDb listesine göre Tiggo 7 motor beyninin desteklediği PID'ler)
+    volatile double volt = Double.NaN, load = Double.NaN, throttle = Double.NaN, mapKpa = Double.NaN, baro = Double.NaN, cat = Double.NaN;
+    volatile boolean mil; volatile int dtcCount = -1; volatile long extraT;
+    volatile java.util.List<String> dtcs = null; volatile long dtcT; volatile boolean wantDtc = true;
+    void obdExtra(Double v, Double ld, Double tp, Double mp, Double br, Double ct, Integer milDtc) {
+        if (v != null) volt = v;
+        if (ld != null) load = ld;
+        if (tp != null) throttle = tp;
+        if (mp != null) mapKpa = mp;
+        if (br != null) baro = br;
+        if (ct != null) cat = ct;
+        if (milDtc != null) { mil = (milDtc & 0x80) != 0; dtcCount = milDtc & 0x7F; }
+        extraT = System.currentTimeMillis();
+    }
+    void obdDtcs(java.util.List<String> l) { dtcs = l; dtcT = System.currentTimeMillis(); fire(); }
+    /** Turbo basıncı (bar, atmosfer üstü); bilinmiyorsa NaN */
+    double boost() {
+        if (!obdFresh() || Double.isNaN(mapKpa)) return Double.NaN;
+        double b = Double.isNaN(baro) ? 101.3 : baro;
+        return (mapKpa - b) / 100.0;
+    }
+    /** Motor çalışırken akü/şarj voltajı düşükse uyarı */
+    boolean lowVolt() { return obdFresh() && !Double.isNaN(volt) && (obdRpm > 500 ? volt < 13.0 : volt < 11.8); }
+
     void obdStatus(String st, String name, String msg) { obdState = st; if (name != null) obdName = name; obdMsg = msg == null ? "" : msg; fire(); }
 
     boolean obdFresh() { return System.currentTimeMillis() - obdT < 3000; }

@@ -96,6 +96,7 @@ public class ShotTest {
         d.lat = LAT; d.lon = LON; d.hasPos = true; d.hasFix = true; d.lastFix = now; d.gpsKmh = kmh; d.heading = 31;
         d.obdT = now; d.obdKmh = kmh; d.obdRpm = rpm; d.coolant = 91; d.fuel = 64; d.lph = 5.6; d.ambient = 14; d.obdState = "data";
         d.tripKm = 23.4; d.obdKm = 23.4; d.liters = 1.62;
+        d.volt = 14.3; d.mapKpa = 150; d.baro = 101; d.load = 42; d.mil = false; d.dtcCount = 0;
     }
 
     void save(Bitmap b, String name) throws Exception {
@@ -138,6 +139,14 @@ public class ShotTest {
                     save(bm, "m_" + t + "_" + m);
                 }
             }
+            // uyarılar: arıza lambası + düşük şarj + pist turbo satırı
+            for (String t : new String[]{"neon", "pist"}) {
+                d.prefs.edit().putString("theme", t).putString("mode", "sport").commit();
+                data(d, 96, 3800); d.mil = true; d.dtcCount = 2; d.volt = 12.4;
+                rd.renderTest(new Canvas(bm), W, H, freeVis, dpi, 0);
+                save(bm, "w_" + t);
+            }
+            data(d, 87, 2400);
             // mod geçiş animasyonu
             d.prefs.edit().putString("theme", "neon").putString("mode", "sport").commit();
             rd.renderTest(new Canvas(bm), W, H, freeVis, dpi, System.currentTimeMillis() - 600);
@@ -157,6 +166,15 @@ public class ShotTest {
             Canvas ca = new Canvas(all);
             for (int i = 0; i < Gauges.THEMES.length; i++) ca.drawBitmap(g.thumb(Gauges.THEMES[i].id, "normal", 160), i * 170 + 5, 5, null);
             save(all, "thumbs");
+            // uygulama simgesi (adaptif: arka plan + ön plan, yuvarlak maske)
+            Bitmap ic = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888);
+            Canvas ci = new Canvas(ic);
+            android.graphics.Path mask = new android.graphics.Path(); mask.addCircle(216, 216, 216, android.graphics.Path.Direction.CW);
+            ci.clipPath(mask);
+            for (int id : new int[]{R.drawable.ic_launcher_bg, R.drawable.ic_launcher_fg}) {
+                android.graphics.drawable.Drawable dr = c.getDrawable(id); dr.setBounds(-72, -72, 504, 504); dr.draw(ci);
+            }
+            save(ic, "icon");
         }
     }
 }

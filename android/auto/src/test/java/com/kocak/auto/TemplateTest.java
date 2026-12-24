@@ -24,6 +24,14 @@ public class TemplateTest {
         }
     }
 
+    @Test public void dtc() {
+        // ISO 15765 (CAN) tek çerçeve: 43 02 01 33 04 20 → P0133, P0420
+        org.junit.Assert.assertEquals(java.util.Arrays.asList("P0133", "P0420"), Obd.parseDtc("43 02 01 33 04 20 \r"));
+        // çok çerçeveli
+        org.junit.Assert.assertEquals(java.util.Arrays.asList("P0300", "C1234", "U0100"), Obd.parseDtc("00A\r0: 43 03 03 00 52 34\r1: C1 00 00 00 00 00 00\r"));
+        org.junit.Assert.assertTrue(Obd.parseDtc("NO DATA").isEmpty());
+        org.junit.Assert.assertTrue(Obd.parseDtc("43 00").isEmpty());
+    }
     @Test public void oldHost() throws Exception { run(1); }
     @Test public void screens() throws Exception { run(7); }
 
