@@ -171,6 +171,9 @@ public final class PhoneActivity extends Activity implements Data.Listener {
 
         // ---- kurulum
         LinearLayout ic = card(col, "Android Auto'da açma", "Bir kerelik ayar");
+        diag = text("", 12, SOFT, false);
+        diag.setPadding(0, 0, 0, dp(6));
+        ic.addView(diag);
         String[] steps = {
             "Telefonda Ayarlar'dan Android Auto'yu açın.",
             "En alttaki “Sürüm” yazısına 10 kez dokunun ve geliştirici ayarlarını onaylayın.",
@@ -209,6 +212,20 @@ public final class PhoneActivity extends Activity implements Data.Listener {
             }
         }, null);
         mb[0].connect();
+    }
+
+    private TextView diag;
+
+    /** Android Auto bu uygulamayı en son ne zaman açtı/taradı: kurulum sorunlarını bulmak için */
+    private void updateDiag() {
+        if (diag == null) return;
+        android.content.SharedPreferences t = getSharedPreferences("tani", MODE_PRIVATE);
+        long car = t.getLong("car", 0), med = t.getLong("media", 0);
+        diag.setText(getString(R.string.diag, ago(car), ago(med)));
+    }
+    private String ago(long ms) {
+        if (ms == 0) return getString(R.string.diag_never);
+        return android.text.format.DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString();
     }
 
     @Override protected void onResume() { super.onResume(); d.listen(this); if (Perms.location(this)) d.startLocation(); refresh(); }
@@ -267,6 +284,7 @@ public final class PhoneActivity extends Activity implements Data.Listener {
     private String shownTheme = "", shownMode = "";
 
     private void refresh() {
+        updateDiag();
         String m = d.mode(), th = d.theme();
         thumbs.setup(th, m);
         ac = thumbs.accent();

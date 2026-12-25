@@ -68,6 +68,7 @@ public final class MediaService extends MediaBrowserService {
         static Item of(JSONObject o) { Item it = new Item(); it.id = o.optString("id"); it.title = o.optString("t"); it.sub = o.optString("s"); it.url = o.optString("u"); it.icon = o.optString("i"); return it; }
     }
 
+    private volatile boolean lastTrusted;
     private MediaSession ses;
     private MediaPlayer mp;
     private AudioManager am;
@@ -101,7 +102,7 @@ public final class MediaService extends MediaBrowserService {
         super.onDestroy();
     }
 
-    /** Listeyi yalnızca Android Auto, Google Asistan, sistem ve bu uygulama görebilir */
+    /** Telefondaki müzik listesini yalnızca Android Auto, Google Asistan, sistem ve bu uygulama görebilir (radyo listesi herkese açık bilgi) */
     static final java.util.Set<String> CALLERS = new java.util.HashSet<>(java.util.Arrays.asList(
             "com.google.android.projection.gearhead", "com.google.android.googlequicksearchbox", "com.google.android.carassistant",
             "com.android.systemui", "com.google.android.gms", "com.google.android.apps.automotive.templates.host"));
@@ -110,7 +111,9 @@ public final class MediaService extends MediaBrowserService {
     }
 
     @Override public BrowserRoot onGetRoot(String pkg, int uid, Bundle hints) {
-        if (!trusted(pkg, uid, android.os.Process.myUid())) return null;
+        // Kök her zaman verilir: Android Auto taramayı farklı paket adlarıyla yapabiliyor, null dönersek uygulama listeden düşer
+        lastTrusted = trusted(pkg, uid, android.os.Process.myUid());
+        getSharedPreferences("tani", MODE_PRIVATE).edit().putLong("media", System.currentTimeMillis()).putString("mediaPkg", String.valueOf(pkg)).apply();
         Bundle ex = new Bundle();
         ex.putBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED", true);
         ex.putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 1);   // klasörler liste
@@ -148,6 +151,7 @@ public final class MediaService extends MediaBrowserService {
                 break;
             }
             case MUSIC: {
+                if (!lastTrusted) { res.sendResult(new ArrayList<>()); break; }
                 if (!Perms.music(this)) {
                     List<MediaBrowser.MediaItem> l = new ArrayList<>();
                     l.add(new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId("noperm").setTitle("Müzik izni gerekli")

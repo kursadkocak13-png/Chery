@@ -23,7 +23,10 @@ public final class AutoService extends CarAppService {
 
     @NonNull
     @Override
-    public Session onCreateSession() { return new DriveSession(); }
+    public Session onCreateSession() {
+        getSharedPreferences("tani", MODE_PRIVATE).edit().putLong("car", System.currentTimeMillis()).apply();   // telefondaki tanı satırı için
+        return new DriveSession();
+    }
 
     static final class DriveSession extends Session implements DefaultLifecycleObserver {
         private Renderer renderer;
