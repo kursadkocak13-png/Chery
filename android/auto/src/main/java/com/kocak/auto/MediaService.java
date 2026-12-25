@@ -353,6 +353,16 @@ public final class MediaService extends MediaBrowserService {
     // ---------- canlı gösterge (saniyede bir kapak ve başlık yenilenir)
     private Data data;
     private final Gauges gz = new Gauges();
+    private Bitmap photo; private long photoT;
+    /** Telefondan seçilen arka plan fotoğrafı (değişince yeniden okunur) */
+    private Bitmap photo() {
+        java.io.File f = new java.io.File(getFilesDir(), BG_FILE);
+        if (!f.exists()) return null;
+        if (photo == null || f.lastModified() != photoT) { photo = BitmapFactory.decodeFile(f.getPath()); photoT = f.lastModified(); }
+        return photo;
+    }
+    static final String BG_FILE = "kadran_arka.jpg";
+
     private void startData() {
         if (data == null) data = Data.get(this);
         if (Perms.location(this)) data.startLocation();
@@ -368,7 +378,8 @@ public final class MediaService extends MediaBrowserService {
             Gauges.Frame f = Gauges.frame(data);
             gz.setup(data.theme(), data.mode());
             long now = System.currentTimeMillis();
-            art = gz.artwork(f, it.gauge ? Gauges.modeName(data.mode()) + " · Koçak Drive" : "♪ " + it.title, now, 480);
+            String bg = data.prefs.getString("bg", "scene");
+            art = gz.artwork(f, it.gauge ? Gauges.modeName(data.mode()) + " · Koçak Drive" : "♪ " + it.title, now, 480, bg, "photo".equals(bg) ? photo() : null);
             String line = (f.noSpeed ? "GPS bekleniyor" : Math.round(f.v) + " km/h") + " · " + Math.round(f.rpm / 50) * 50 + " rpm"
                     + (Double.isNaN(f.coolant) ? "" : " · " + Math.round(f.coolant) + "°C") + (Double.isNaN(f.fuel) ? "" : " · %" + Math.round(f.fuel));
             MediaMetadata.Builder b = new MediaMetadata.Builder()

@@ -547,10 +547,15 @@ final class Gauges {
      * Haritasız kare gösterge (Android Auto medya ekranındaki kapak görseli):
      * ortada büyük hız kadranı, çevresinde devir yayı, altta motor/depo/tüketim, en altta çalan yayın.
      */
-    Bitmap artwork(Frame d, String caption, long now, int s) {
+    Bitmap artwork(Frame d, String caption, long now, int s) { return artwork(d, caption, now, s, "scene", null); }
+
+    /** bg: "scene" (gece yolu sahnesi), "photo" (kullanıcının fotoğrafı), "plain" (sade degrade) */
+    Bitmap artwork(Frame d, String caption, long now, int s, String bg, Bitmap photo) {
         Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.RGB_565);
         Canvas c = new Canvas(b);
-        fill(Color.BLACK); p.setShader(new RadialGradient(s * .5f, s * .42f, s * .75f, a(ac, .22f), 0xFF05070B, Shader.TileMode.CLAMP)); c.drawRect(0, 0, s, s, p);
+        if ("photo".equals(bg) && photo != null) photoBg(c, s, photo);
+        else if ("plain".equals(bg)) { fill(Color.BLACK); p.setShader(new RadialGradient(s * .5f, s * .42f, s * .75f, a(ac, .22f), 0xFF05070B, Shader.TileMode.CLAMP)); c.drawRect(0, 0, s, s, p); }
+        else scene(c, s, s, d.noSpeed ? 0 : d.v, now);
         float cx = s * .5f, cy = s * .44f, r = s * .32f;
         // devir yayı (kadranın dışında)
         double fr = clamp(d.rpm / 7000, 0, 1);
@@ -592,6 +597,77 @@ final class Gauges {
         // uyarılar en üstte
         alerts(c, new Rect(0, 0, s, s), d, now);
         return b;
+    }
+
+    /** Kullanıcı fotoğrafı: ortadan kırpılır, kadran okunsun diye karartılır ve tema rengine hafif boyanır */
+    private void photoBg(Canvas c, int s, Bitmap ph) {
+        float k = Math.max((float) s / ph.getWidth(), (float) s / ph.getHeight());
+        float w = ph.getWidth() * k, h = ph.getHeight() * k;
+        c.drawBitmap(ph, null, new RectF((s - w) / 2, (s - h) / 2, (s + w) / 2, (s + h) / 2), new Paint(Paint.FILTER_BITMAP_FLAG));
+        fill(Color.BLACK); p.setShader(new RadialGradient(s * .5f, s * .44f, s * .72f, new int[]{0xB805070B, 0x8005070B, 0xE005070B}, new float[]{0, .55f, 1}, Shader.TileMode.CLAMP)); c.drawRect(0, 0, s, s, p);
+        fill(a(ac, .10f)); c.drawRect(0, 0, s, s, p);
+    }
+
+    /**
+     * Gece yolu sahnesi: yıldızlı gökyüzü, tema renginde ufuk ışıması, şehir silüeti, perspektif yol.
+     * Orta şerit çizgileri hıza göre akar; harita yerine kadranın arkası boş kalmasın diye.
+     */
+    void scene(Canvas c, float w, float h, double kmh, long now) {
+        float hz = h * .56f, cx = w / 2;
+        int tint = t.tint != 0 ? t.tint : ac;
+        // gökyüzü
+        fill(Color.BLACK); p.setShader(new LinearGradient(0, 0, 0, hz, new int[]{0xFF03050A, 0xFF070C18, mix(0xFF0A1020, tint, .35f)}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP)); c.drawRect(0, 0, w, hz, p);
+        // yıldızlar (sabit tohum: her karede aynı yerde)
+        java.util.Random rnd = new java.util.Random(7);
+        for (int i = 0; i < 70; i++) {
+            float x = rnd.nextFloat() * w, y = rnd.nextFloat() * hz * .75f, r = (.4f + rnd.nextFloat() * 1.1f) * w / 480;
+            float tw = .35f + .65f * (float) Math.abs(Math.sin(now / 900.0 + i));
+            fill(a(0xFFFFFF, .25f + .45f * tw * rnd.nextFloat())); c.drawCircle(x, y, r, p);
+        }
+        // ufuk ışıması
+        fill(Color.BLACK); p.setShader(new RadialGradient(cx, hz, w * .7f, new int[]{a(tint, .55f), a(tint, .12f), 0}, new float[]{0, .45f, 1}, Shader.TileMode.CLAMP)); c.drawRect(0, 0, w, h, p);
+        // uzak dağlar
+        path.reset(); path.moveTo(0, hz);
+        for (int i = 0; i <= 12; i++) { float x = w * i / 12f; path.lineTo(x, hz - h * (.035f + .045f * (float) Math.abs(Math.sin(i * 1.9 + 1)))); }
+        path.lineTo(w, hz); path.close();
+        fill(mix(0xFF0B1220, tint, .12f)); c.drawPath(path, p);
+        // şehir silüeti ve ışıklı pencereler
+        rnd = new java.util.Random(11);
+        float x = 0;
+        while (x < w) {
+            float bw = w * (.025f + rnd.nextFloat() * .05f), bh = h * (.02f + rnd.nextFloat() * .09f) * (Math.abs(x + bw / 2 - cx) < w * .12f ? .4f : 1);
+            fill(0xFF070A12); c.drawRect(x, hz - bh, x + bw, hz + 1, p);
+            for (float wy = hz - bh + h * .01f; wy < hz - h * .008f; wy += h * .014f)
+                for (float wx = x + bw * .2f; wx < x + bw * .85f; wx += bw * .28f)
+                    if (rnd.nextFloat() < .28f) { fill(rnd.nextFloat() < .5 ? a(0xFFC870, .7f) : a(tint, .7f)); c.drawRect(wx, wy, wx + w * .004f, wy + h * .005f, p); }
+            x += bw + w * .004f;
+        }
+        // zemin
+        fill(Color.BLACK); p.setShader(new LinearGradient(0, hz, 0, h, 0xFF06080E, 0xFF020306, Shader.TileMode.CLAMP)); c.drawRect(0, hz, w, h, p);
+        // yol
+        float topW = w * .03f, botW = w * 1.5f;
+        path.reset(); path.moveTo(cx - topW, hz); path.lineTo(cx + topW, hz); path.lineTo(cx + botW / 2, h); path.lineTo(cx - botW / 2, h); path.close();
+        fill(Color.BLACK); p.setShader(new LinearGradient(0, hz, 0, h, 0xFF141822, 0xFF07090D, Shader.TileMode.CLAMP)); c.drawPath(path, p);
+        // kenar çizgileri (parlayan)
+        stroke(w * .006f, a(tint, .9f)); p.setShadowLayer(w * .02f, 0, 0, tint);
+        c.drawLine(cx - topW, hz, cx - botW / 2, h, p); c.drawLine(cx + topW, hz, cx + botW / 2, h, p);
+        // orta şerit: hıza göre akar
+        double off = (now / 1000.0 * (0.25 + kmh / 60.0)) % 1.0;
+        p.reset(); p.setAntiAlias(true); p.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < 9; i++) {
+            double t0 = (i + off) / 9.0, t1 = t0 + .045;
+            float y0 = hz + (h - hz) * (float) (t0 * t0), y1 = hz + (h - hz) * (float) Math.min(1, t1 * t1);
+            float w0 = w * .002f + w * .012f * (float) t0, w1 = w * .002f + w * .012f * (float) t1;
+            path.reset(); path.moveTo(cx - w0, y0); path.lineTo(cx + w0, y0); path.lineTo(cx + w1, y1); path.lineTo(cx - w1, y1); path.close();
+            p.setColor(a(0xFFFFFF, .25f + .6f * (float) t0)); c.drawPath(path, p);
+        }
+        // kenar karartma: kadran okunsun
+        fill(Color.BLACK); p.setShader(new RadialGradient(cx, h * .44f, w * .75f, new int[]{0x00000000, 0x55000000, 0xCC000000}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP)); c.drawRect(0, 0, w, h, p);
+    }
+
+    private static int mix(int c1, int c2, float k) {
+        int r = (int) (((c1 >> 16) & 255) * (1 - k) + ((c2 >> 16) & 255) * k), g = (int) (((c1 >> 8) & 255) * (1 - k) + ((c2 >> 8) & 255) * k), b = (int) ((c1 & 255) * (1 - k) + (c2 & 255) * k);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
     // ---------- tema küçük resmi (araç ekranındaki tema listesi ve telefon için)

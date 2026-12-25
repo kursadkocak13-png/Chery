@@ -57,7 +57,11 @@ public class RadioTest {
             Gauges g = new Gauges(); g.setup(tm[0], tm[1]);
             Gauges.Frame f = new Gauges.Frame(); f.v = 87 + k * 20; f.rpm = 2400 + k * 1500; f.coolant = 91; f.fuel = 64; f.cons = 6.2; f.volt = 14.2; f.rpmReal = true; f.trip = 23.4;
             if (k == 1) { f.mil = true; f.dtc = 1; }
-            Bitmap gb = g.artwork(f, k == 0 ? "♪ KRAL FM" : "SPORT · Koçak Drive", 0, 480);
+            Bitmap ph = null;
+            if (k == 2) { ph = Bitmap.createBitmap(640, 400, Bitmap.Config.ARGB_8888); android.graphics.Canvas pc = new android.graphics.Canvas(ph);
+                android.graphics.Paint pp = new android.graphics.Paint(); pp.setShader(new android.graphics.LinearGradient(0, 0, 640, 400, 0xFF3A6EA5, 0xFFE8A040, android.graphics.Shader.TileMode.CLAMP)); pc.drawRect(0, 0, 640, 400, pp);
+                pp.setShader(null); pp.setColor(0xFF20242C); pc.drawRoundRect(140, 200, 500, 330, 40, 40, pp); }   // sahte araç fotoğrafı
+            Bitmap gb = g.artwork(f, k == 0 ? "♪ KRAL FM" : "Koçak Drive", 1234567, 480, k == 2 ? "photo" : "scene", ph);
             try (FileOutputStream o = new FileOutputStream(new File(System.getProperty("shots", "/tmp"), "gauge_art_" + tm[0] + ".png"))) { gb.compress(Bitmap.CompressFormat.PNG, 100, o); }
             k++;
         }

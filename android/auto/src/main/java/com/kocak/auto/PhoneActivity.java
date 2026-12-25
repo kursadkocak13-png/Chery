@@ -158,6 +158,16 @@ public final class PhoneActivity extends Activity implements Data.Listener {
         sc.addView(lr);
         sc.addView(button("Yolculuk sayaçlarını sıfırla", false, v -> d.resetTrip()));
 
+        // ---- kadran arka planı (Koçak Radyo'daki canlı gösterge)
+        sc.addView(text(getString(R.string.bg_title), 13, SOFT, false));
+        LinearLayout bgr = row(); bgr.setPadding(0, dp(4), 0, dp(4));
+        bgBtns = new TextView[]{
+            button(getString(R.string.bg_scene), false, v -> setBg("scene")),
+            button(getString(R.string.bg_photo), false, v -> pickPhoto()),
+            button(getString(R.string.bg_plain), false, v -> setBg("plain"))};
+        for (TextView t : bgBtns) bgr.addView(t, weight());
+        sc.addView(bgr);
+
         // ---- OBD
         LinearLayout oc = card(col, "OBD adaptörü", "Gerçek devir, motor sıcaklığı, depo, turbo, akü ve arıza kodları");
         obdSt = text("", 14, SOFT, false);
@@ -216,6 +226,50 @@ public final class PhoneActivity extends Activity implements Data.Listener {
     }
 
     private TextView diag;
+    private TextView[] bgBtns;
+    private static final int PICK = 41;
+
+    private void setBg(String m) { d.set("bg", m); markBg(); }
+    private void markBg() {
+        if (bgBtns == null) return;
+        String m = d.prefs.getString("bg", "scene");
+        String[] ids = {"scene", "photo", "plain"};
+        for (int i = 0; i < 3; i++) {
+            GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(10));
+            boolean on = ids[i].equals(m);
+            g.setColor(on ? ac : 0xFF1A2130);
+            bgBtns[i].setBackground(g); bgBtns[i].setTextColor(on ? Color.BLACK : Color.WHITE);
+        }
+    }
+    private void pickPhoto() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+        try { startActivityForResult(i, PICK); } catch (Exception e) { android.widget.Toast.makeText(this, R.string.bg_nopicker, android.widget.Toast.LENGTH_LONG).show(); }
+    }
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK || res != RESULT_OK || data == null || data.getData() == null) return;
+        android.net.Uri u = data.getData();
+        new Thread(() -> {
+            boolean ok = savePhoto(u);
+            runOnUiThread(() -> { if (ok) setBg("photo"); else android.widget.Toast.makeText(this, R.string.bg_fail, android.widget.Toast.LENGTH_LONG).show(); });
+        }, "foto").start();
+    }
+    /** Seçilen fotoğrafı 720 piksele küçültüp uygulama klasörüne kaydeder (asıl dosyaya dokunmaz) */
+    private boolean savePhoto(android.net.Uri u) {
+        try {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options(); o.inJustDecodeBounds = true;
+            try (java.io.InputStream in = getContentResolver().openInputStream(u)) { android.graphics.BitmapFactory.decodeStream(in, null, o); }
+            int sample = 1; while (Math.min(o.outWidth, o.outHeight) / (sample * 2) >= 720) sample *= 2;
+            o = new android.graphics.BitmapFactory.Options(); o.inSampleSize = sample;
+            android.graphics.Bitmap b;
+            try (java.io.InputStream in = getContentResolver().openInputStream(u)) { b = android.graphics.BitmapFactory.decodeStream(in, null, o); }
+            if (b == null) return false;
+            float k = 720f / Math.min(b.getWidth(), b.getHeight());
+            if (k < 1) b = android.graphics.Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true);
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(getFilesDir(), MediaService.BG_FILE))) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out); }
+            return true;
+        } catch (Exception e) { return false; }
+    }
 
     /** Android Auto bu uygulamayı en son ne zaman açtı/taradı: kurulum sorunlarını bulmak için */
     private void updateDiag() {
@@ -286,9 +340,11 @@ public final class PhoneActivity extends Activity implements Data.Listener {
 
     private void refresh() {
         updateDiag();
+        markBg();
         String m = d.mode(), th = d.theme();
         thumbs.setup(th, m);
         ac = thumbs.accent();
+        markBg();
         boolean loc = Perms.location(this), bt = Perms.bluetooth(this), nt = Perms.notify(this);
         setChip(chipLoc, d.gpsFresh() ? "● GPS" : loc ? "○ GPS bekleniyor" : "✕ Konum izni", d.gpsFresh() ? 0xFF2FD189 : loc ? 0xFFFFB020 : 0xFFFF5A6A);
         setChip(chipObd, d.obdFresh() ? "● OBD" : d.obd.saved().isEmpty() ? "○ OBD yok" : "○ OBD bağlanıyor", d.obdFresh() ? 0xFF2FD189 : MUTED);
