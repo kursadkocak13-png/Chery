@@ -1,9 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Gösterge yayı + direksiyon simidi -->
+<!-- Ön plan: degrade gösterge yayı, ölçek çizgileri, ibre ve merkez -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#3300E0FF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M35,72 A26,26 0 1,1 73,72" />
-    <path android:strokeColor="#00E0FF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M35,72 A26,26 0 0,1 66,31" />
-    <path android:fillColor="#FF3D7F" android:pathData="M52,56 L70,42 L72,44 L56,59 Z" />
-    <path android:fillColor="#EAF6FF" android:pathData="M54,55 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+    <!-- iz -->
+    <path android:strokeColor="#26FFFFFF" android:strokeWidth="4.5" android:strokeLineCap="round"
+        android:pathData="M37.7,70.3 A23,23 0 1,1 70.3,70.3" />
+    <!-- dolu yay (camgöbeği → pembe) -->
+    <path android:strokeWidth="4.5" android:strokeLineCap="round" android:pathData="M37.7,70.3 A23,23 0 1,1 73.9,42.5">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="34" android:startY="70" android:endX="76" android:endY="40"
+                android:startColor="#FF00E0FF" android:endColor="#FFFF3D7F" />
+        </aapt:attr>
+    </path>
+    <!-- ölçek çizgileri -->
+    <path android:strokeColor="#B3FFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:pathData="M42.7,65.3 L45.1,62.9 M36.5,54 L39.8,54 M38.4,42.9 L41.3,44.6 M45.3,35.5 L47,38.4 M54,33 L54,36.3 M62.7,35.5 L61,38.4 M69.6,42.9 L66.7,44.6 M71.5,54 L68.2,54 M65.3,65.3 L62.9,62.9" />
+    <!-- ibre -->
+    <path android:pathData="M52.4,52.6 L68.8,39.6 L70.4,41.4 L55.6,55.4 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="54" android:endX="70" android:endY="40"
+                android:startColor="#FFFF9AB8" android:endColor="#FFFF2E6A" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF0A0F1A" android:pathData="M54,54 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+    <path android:fillColor="#FFEAF6FF" android:pathData="M54,54 m-3.6,0 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0" />
 </vector>

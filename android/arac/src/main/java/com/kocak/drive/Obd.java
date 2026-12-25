@@ -166,14 +166,14 @@ final class Obd {
             if (in.available() > 0) {
                 int b = in.read();
                 if (b < 0) throw new IOException("Bağlantı kapandı");
-                if (b == '>') return sb.toString().toUpperCase();
+                if (b == '>') return sb.toString().toUpperCase(java.util.Locale.ROOT);
                 sb.append((char) b);
             } else {
                 try { Thread.sleep(8); } catch (InterruptedException e) { throw new IOException("durdu"); }
             }
         }
         if (sb.length() == 0) throw new IOException("Adaptör cevap vermiyor");
-        return sb.toString().toUpperCase();
+        return sb.toString().toUpperCase(java.util.Locale.ROOT);
     }
 
     /** "410C1AF8" → ham değer */

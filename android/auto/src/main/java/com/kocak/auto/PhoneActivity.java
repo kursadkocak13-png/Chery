@@ -51,6 +51,7 @@ public final class PhoneActivity extends Activity implements Data.Listener {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         d = Data.get(this);
+        voiceSearch(getIntent());
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         ScrollView sv = new ScrollView(this);
@@ -192,6 +193,22 @@ public final class PhoneActivity extends Activity implements Data.Listener {
         ic.addView(button("Android Auto ayarlarını aç", false, v -> openAuto()));
 
         setContentView(sv);
+    }
+
+    @Override protected void onNewIntent(android.content.Intent i) { super.onNewIntent(i); voiceSearch(i); }
+
+    /** "Hey Google, Koçak Radyo'da Kral FM çal" → radyo servisine aranan istasyonu çaldır */
+    private void voiceSearch(android.content.Intent i) {
+        if (i == null || !android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH.equals(i.getAction())) return;
+        String q = i.getStringExtra(android.app.SearchManager.QUERY);
+        final android.media.browse.MediaBrowser[] mb = new android.media.browse.MediaBrowser[1];
+        mb[0] = new android.media.browse.MediaBrowser(this, new android.content.ComponentName(this, MediaService.class), new android.media.browse.MediaBrowser.ConnectionCallback() {
+            @Override public void onConnected() {
+                new android.media.session.MediaController(PhoneActivity.this, mb[0].getSessionToken()).getTransportControls().playFromSearch(q == null ? "" : q, null);
+                mb[0].disconnect();
+            }
+        }, null);
+        mb[0].connect();
     }
 
     @Override protected void onResume() { super.onResume(); d.listen(this); if (Perms.location(this)) d.startLocation(); refresh(); }

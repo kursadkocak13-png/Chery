@@ -183,7 +183,7 @@ final class Obd {
         for (int i = 0; i + 4 <= h.length(); i += 4) {
             int a = Integer.parseInt(h.substring(i, i + 2), 16), b = Integer.parseInt(h.substring(i + 2, i + 4), 16);
             if (a == 0 && b == 0) continue;
-            String code = "PCBU".charAt(a >> 6) + Integer.toString((a >> 4) & 3) + Integer.toHexString(a & 15).toUpperCase() + String.format("%02X", b);
+            String code = "PCBU".charAt(a >> 6) + Integer.toString((a >> 4) & 3) + Integer.toHexString(a & 15).toUpperCase(java.util.Locale.ROOT) + String.format(java.util.Locale.ROOT, "%02X", b);
             if (!out.contains(code)) out.add(code);
         }
         return out;
@@ -199,14 +199,14 @@ final class Obd {
             if (in.available() > 0) {
                 int b = in.read();
                 if (b < 0) throw new IOException("Bağlantı kapandı");
-                if (b == '>') return sb.toString().toUpperCase();
+                if (b == '>') return sb.toString().toUpperCase(java.util.Locale.ROOT);
                 sb.append((char) b);
             } else {
                 try { Thread.sleep(8); } catch (InterruptedException e) { throw new IOException("durdu"); }
             }
         }
         if (sb.length() == 0) throw new IOException("Adaptör cevap vermiyor");
-        return sb.toString().toUpperCase();
+        return sb.toString().toUpperCase(java.util.Locale.ROOT);
     }
 
     /** "410C1AF8" → ham değer */

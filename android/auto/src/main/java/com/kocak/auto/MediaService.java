@@ -47,7 +47,6 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -75,7 +74,8 @@ public final class MediaService extends MediaBrowserService {
     private AudioFocusRequest afr;
     private SharedPreferences prefs;
     private final Handler h = new Handler(Looper.getMainLooper());
-    private final Map<String, Item> known = new HashMap<>();
+    private final Map<String, Item> known = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, List<Item>> lists = new java.util.concurrent.ConcurrentHashMap<>();   // klasör → son liste (sıradaki/önceki için)
     private List<Item> queue = new ArrayList<>();
     private int qi = -1;
     private boolean focusPause, foreground;
@@ -119,11 +119,11 @@ public final class MediaService extends MediaBrowserService {
                 res.sendResult(l);
                 break;
             }
-            case FAV: res.sendResult(items(favs())); break;
+            case FAV: res.sendResult(items(FAV, favs())); break;
             case RADIO: {
                 List<Item> cached = parse(prefs.getString("cache", ""));
                 long age = System.currentTimeMillis() - prefs.getLong("cacheT", 0);
-                if (!cached.isEmpty() && age < 6 * 3600_000L) { res.sendResult(items(cached)); break; }
+                if (!cached.isEmpty() && age < 6 * 3600_000L) { res.sendResult(items(RADIO, cached)); break; }
                 res.detach();
                 new Thread(() -> {
                     List<Item> l = cached;
@@ -133,7 +133,7 @@ public final class MediaService extends MediaBrowserService {
                         if (!fresh.isEmpty()) { l = fresh; prefs.edit().putString("cache", js).putLong("cacheT", System.currentTimeMillis()).apply(); }
                     } catch (Exception ignored) { }
                     if (l.isEmpty()) l = fallback();
-                    List<MediaBrowser.MediaItem> out = items(l);
+                    List<MediaBrowser.MediaItem> out = items(RADIO, l);
                     h.post(() -> res.sendResult(out));
                 }, "radyo").start();
                 break;
@@ -147,7 +147,7 @@ public final class MediaService extends MediaBrowserService {
                     break;
                 }
                 res.detach();
-                new Thread(() -> { List<MediaBrowser.MediaItem> out = items(songs()); h.post(() -> res.sendResult(out)); }, "muzik").start();
+                new Thread(() -> { List<MediaBrowser.MediaItem> out = items(MUSIC, songs()); h.post(() -> res.sendResult(out)); }, "muzik").start();
                 break;
             }
             default: res.sendResult(new ArrayList<>());
@@ -159,17 +159,16 @@ public final class MediaService extends MediaBrowserService {
         return new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId(id).setTitle(t).setSubtitle(s).setIconBitmap(badge(g, col, 128)).build(), MediaBrowser.MediaItem.FLAG_BROWSABLE);
     }
 
-    private List<MediaBrowser.MediaItem> items(List<Item> l) {
+    private List<MediaBrowser.MediaItem> items(String parent, List<Item> l) {
         List<MediaBrowser.MediaItem> out = new ArrayList<>();
         for (Item it : l) {
             known.put(it.id, it);
             out.add(new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId(it.id).setTitle(it.title).setSubtitle(it.sub)
                     .setIconBitmap(badge(initials(it.title), color(it.title), 128)).build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
         }
-        lastList = l;
+        lists.put(parent, new ArrayList<>(l));
         return out;
     }
-    private List<Item> lastList = new ArrayList<>();
 
     /** radio-browser.info yanıtı → istasyonlar (aynı adlıları tekle) */
     static List<Item> parse(String js) {
@@ -250,9 +249,14 @@ public final class MediaService extends MediaBrowserService {
         @Override public void onPlayFromMediaId(String id, Bundle extras) {
             Item it = known.get(id);
             if (it == null) return;
-            List<Item> q = new ArrayList<>(lastList);
-            int i = indexOf(q, id);
-            if (i < 0) { q = new ArrayList<>(Collections.singletonList(it)); i = 0; }
+            // radyo listesinden seçildiyse sıradaki/önceki o listede; favorilerden seçildiyse favorilerde
+            String pref = id.startsWith("m:") ? MUSIC : RADIO;
+            List<Item> q = null; int i = -1;
+            for (String key : new String[]{pref, FAV, RADIO}) {
+                List<Item> cand = lists.get(key);
+                if (cand != null && (i = indexOf(cand, id)) >= 0) { q = new ArrayList<>(cand); break; }
+            }
+            if (q == null) { q = new ArrayList<>(Collections.singletonList(it)); i = 0; }
             queue = q; play(i);
         }
         @Override public void onPlayFromSearch(String query, Bundle extras) {
@@ -378,7 +382,7 @@ public final class MediaService extends MediaBrowserService {
                         .setContentTitle(it == null ? "Koçak Radyo" : it.title).setContentText(it == null ? "" : it.sub).setLargeIcon(art)
                         .setStyle(new Notification.MediaStyle().setMediaSession(ses.getSessionToken())).setOngoing(true)
                         .setContentIntent(ses.getController().getSessionActivity()).build();
-                if (!foreground) startService(new Intent(this, MediaService.class));
+                if (!foreground) try { startService(new Intent(this, MediaService.class)); } catch (Exception ignored) { }
                 if (Build.VERSION.SDK_INT >= 29) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(7, n);
                 foreground = true;
             } else if (foreground) {
