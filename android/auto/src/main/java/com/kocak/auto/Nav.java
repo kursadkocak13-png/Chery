@@ -25,14 +25,14 @@ import java.util.concurrent.Executors;
 /** Rota takibi: ilerleme, rotadan çıkınca yeniden hesaplama, Türkçe sesli yönlendirme */
 final class Nav implements Data.Listener {
     private static Nav inst;
-    static synchronized Nav get(Context c) { if (inst == null) inst = new Nav(c.getApplicationContext()); return inst; }
+    static synchronized Nav get(Context c) { if (inst == null) inst = new Nav(c); return inst; }
 
     interface Listener { void nav(boolean structural); }
     private final CopyOnWriteArrayList<Listener> ls = new CopyOnWriteArrayList<>();
     void listen(Listener l) { ls.addIfAbsent(l); }
     void unlisten(Listener l) { ls.remove(l); }
 
-    private final Context ctx;
+    private final android.app.Application app;   // uygulama bağlamı: etkinlik sızdırmaz
     private final Data d;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService net = Executors.newSingleThreadExecutor();
@@ -50,7 +50,7 @@ final class Nav implements Data.Listener {
     private final Set<String> said = new HashSet<>();
 
     private Nav(Context c) {
-        ctx = c;
+        app = (android.app.Application) c.getApplicationContext();
         d = Data.get(c);
         am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         d.listen(this);
@@ -58,7 +58,7 @@ final class Nav implements Data.Listener {
 
     private void ensureTts() {
         if (tts != null) return;
-        tts = new TextToSpeech(ctx, st -> {
+        tts = new TextToSpeech(app, st -> {
             ttsOk = st == TextToSpeech.SUCCESS;
             if (ttsOk) {
                 tts.setLanguage(new Locale("tr", "TR"));

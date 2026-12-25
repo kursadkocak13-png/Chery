@@ -18,7 +18,7 @@ import java.io.OutputStream;
 final class Installer {
     private Installer() { }
 
-    static boolean allowed(Context c) { return Build.VERSION.SDK_INT < 26 || c.getPackageManager().canRequestPackageInstalls(); }
+    static boolean allowed(Context c) { return c.getPackageManager().canRequestPackageInstalls(); }
 
     static void openPermission(Context c) {
         c.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

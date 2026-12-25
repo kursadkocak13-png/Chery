@@ -25,7 +25,7 @@ final class Data implements LocationListener {
     void unlisten(Listener l) { ls.remove(l); }
     void fire() { for (Listener l : ls) l.changed(); }
 
-    final Context ctx;
+    final android.bluetooth.BluetoothManager bt;   // OBD için; bağlam tutulmaz
     final SharedPreferences prefs;
     final Obd obd;
     private final LocationManager lm;
@@ -45,7 +45,7 @@ final class Data implements LocationListener {
     double accel;
 
     private Data(Context c) {
-        ctx = c;
+        bt = (android.bluetooth.BluetoothManager) c.getSystemService(Context.BLUETOOTH_SERVICE);
         prefs = c.getSharedPreferences("auto", Context.MODE_PRIVATE);
         lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
         obd = new Obd(this);

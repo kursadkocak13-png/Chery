@@ -2,4 +2,8 @@
 <resources>
     <string name="app_name">Koçak Drive Auto</string>
     <string name="radio_name">Koçak Radyo</string>
+    <string name="voice_label">Sesli yönlendirme (Türkçe)</string>
+    <string name="obd_none">Adaptör seçilmedi — devir hızdan tahmin ediliyor</string>
+    <string name="obd_state">%1$s — %2$s</string>
+    <string name="obd_full">%1$s%2$s</string>
 </resources>

@@ -76,7 +76,7 @@ public final class PhoneActivity extends Activity implements Data.Listener {
 
         // ---- canlı önizleme
         FrameLayout pv = new FrameLayout(this);
-        prev = new GaugeView(this, d);
+        prev = new GaugeView(this);
         pv.addView(prev, new FrameLayout.LayoutParams(-1, -1));
         GradientDrawable pg = new GradientDrawable(); pg.setCornerRadius(dp(20)); pg.setColor(0xFF0A0D14); pg.setStroke(dp(1), LINE);
         pv.setBackground(pg); pv.setClipToOutline(true);
@@ -139,7 +139,7 @@ public final class PhoneActivity extends Activity implements Data.Listener {
         // ---- ayarlar
         LinearLayout sc = card(col, "Sürüş ayarları", null);
         voice = new Switch(this);
-        voice.setText("Sesli yönlendirme (Türkçe)");
+        voice.setText(R.string.voice_label);
         voice.setTextColor(Color.WHITE); voice.setTextSize(15);
         voice.setOnCheckedChangeListener((x, on) -> { if (on != d.voice()) d.setVoice(on); });
         voice.setPadding(0, dp(6), 0, dp(10));
@@ -293,7 +293,8 @@ public final class PhoneActivity extends Activity implements Data.Listener {
             java.util.List<String> dl = d.dtcs;
             if (dl != null) ex.append("\nArıza kodları: ").append(dl.isEmpty() ? (d.mil ? "lamba yanık, kod yok" : "kayıtlı arıza yok ✓") : android.text.TextUtils.join(", ", dl) + " — servise danışın");
         }
-        obdSt.setText((saved.isEmpty() ? "Adaptör seçilmedi — devir hızdan tahmin ediliyor" : (d.obdName.isEmpty() ? saved : d.obdName) + " — " + st) + ex);
+        String head = saved.isEmpty() ? getString(R.string.obd_none) : getString(R.string.obd_state, d.obdName.isEmpty() ? saved : d.obdName, st);
+        obdSt.setText(getString(R.string.obd_full, head, ex.toString()));
 
         double sp = d.speed();
         StringBuilder l = new StringBuilder();
@@ -400,7 +401,7 @@ public final class PhoneActivity extends Activity implements Data.Listener {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
         private double v, r; private long last;
-        GaugeView(Context c, Data d) { super(c); this.d = d; }
+        GaugeView(Context c) { super(c); this.d = Data.get(c); }
         @Override protected void onDraw(Canvas c) {
             long now = System.currentTimeMillis();
             draw(c, now);

@@ -42,6 +42,7 @@ public class RadioTest {
         MediaBrowserService.BrowserRoot r = s.onGetRoot("com.google.android.projection.gearhead", 1, null);
         assertEquals(MediaService.ROOT, r.getRootId());
         assertTrue(r.getExtras().getBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED"));
+        org.junit.Assert.assertNull(s.onGetRoot("com.example.yabanci", 99999, null));   // tanınmayan uygulama göremez
         // kapak görseli
         MediaService.Item it = MediaService.fallback().get(0);
         Bitmap b = MediaService.cover(it);

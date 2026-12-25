@@ -31,7 +31,7 @@ final class Obd {
     Obd(Data d) { this.d = d; }
 
     private BluetoothAdapter adapter() {
-        BluetoothManager m = (BluetoothManager) d.ctx.getSystemService(Context.BLUETOOTH_SERVICE);
+        BluetoothManager m = d.bt;
         return m == null ? null : m.getAdapter();
     }
 

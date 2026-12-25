@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -29,6 +30,8 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:usesCleartextTraffic="true">
 
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
@@ -47,16 +50,18 @@
             </intent-filter>
         </activity>
 
-        <!-- Android Auto ekranındaki uygulama -->
-        <service android:name=".AutoService" android:exported="true">
+        <!-- Android Auto ekranındaki uygulama. Araç uygulaması kütüphanesi gereği izinsiz dışa açık olmalı;
+             bağlanan taraf HostValidator ile denetlenir. -->
+        <service android:name=".AutoService" android:exported="true" tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
                 <category android:name="androidx.car.app.category.NAVIGATION" />
             </intent-filter>
         </service>
 
-        <!-- Android Auto medya ekranı: Koçak Radyo -->
-        <service android:name=".MediaService" android:exported="true" android:label="@string/radio_name"
+        <!-- Android Auto medya ekranı: Koçak Radyo. Android Auto ve Asistan izin tutamadığı için izinsiz açık;
+             bağlananlar MediaService.trusted() ile süzülür. -->
+        <service android:name=".MediaService" android:exported="true" tools:ignore="ExportedService" android:label="@string/radio_name"
             android:icon="@mipmap/ic_launcher" android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="android.media.browse.MediaBrowserService" />

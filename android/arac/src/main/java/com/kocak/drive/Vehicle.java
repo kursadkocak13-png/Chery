@@ -20,7 +20,8 @@ final class Vehicle {
             JSONObject o = new JSONObject();
             o.put("automotive", pm.hasSystemFeature("android.hardware.type.automotive"));
             boolean carLib = false;
-            try { Class.forName("android.car.Car"); carLib = true; } catch (Throwable ignored) { }
+            String[] libs = pm.getSystemSharedLibraryNames();   // gizli API yok: sistem kütüphanesi listesi
+            if (libs != null) for (String l : libs) if ("android.car".equals(l)) carLib = true;
             o.put("carApi", carLib);
             JSONArray hits = new JSONArray();
             String re = ".*(chery|ambient|atmos|light|vehicle|carservice|car\\.|can|mcu|hvac|bodyctrl|drivemode|dmc|desay|neusoft|pateo|yf|autolink).*";

@@ -101,7 +101,16 @@ public final class MediaService extends MediaBrowserService {
         super.onDestroy();
     }
 
+    /** Listeyi yalnızca Android Auto, Google Asistan, sistem ve bu uygulama görebilir */
+    static final java.util.Set<String> CALLERS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "com.google.android.projection.gearhead", "com.google.android.googlequicksearchbox", "com.google.android.carassistant",
+            "com.android.systemui", "com.google.android.gms", "com.google.android.apps.automotive.templates.host"));
+    static boolean trusted(String pkg, int uid, int myUid) {
+        return uid == myUid || uid == android.os.Process.SYSTEM_UID || (pkg != null && (CALLERS.contains(pkg) || pkg.startsWith("com.kocak.")));
+    }
+
     @Override public BrowserRoot onGetRoot(String pkg, int uid, Bundle hints) {
+        if (!trusted(pkg, uid, android.os.Process.myUid())) return null;
         Bundle ex = new Bundle();
         ex.putBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED", true);
         ex.putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 1);   // klasörler liste
