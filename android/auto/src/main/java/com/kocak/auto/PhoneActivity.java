@@ -174,8 +174,9 @@ public final class PhoneActivity extends Activity implements Data.Listener {
             "Telefonda Ayarlar'dan Android Auto'yu açın.",
             "En alttaki “Sürüm” yazısına 10 kez dokunun ve geliştirici ayarlarını onaylayın.",
             "Sağ üstteki üç nokta menüsünden “Geliştirici ayarları”na girip “Bilinmeyen kaynaklar”ı açın.",
-            "“Başlatıcıyı özelleştir” bölümünde Koçak Drive Auto işaretli olsun.",
-            "Telefonu araca bağlayın, ekrandaki Koçak Drive Auto simgesine dokunun."};
+            "“Başlatıcıyı özelleştir” bölümünde Koçak Drive Auto ve Koçak Radyo işaretli olsun.",
+            "Telefonu araca bağlayın, ekrandaki Koçak Drive Auto simgesine dokunun.",
+            "Müzik için Koçak Radyo'yu açın: Türk radyoları, favoriler (kalp düğmesi) ve telefondaki şarkılar. Navigasyon konuşurken ses kısılır."};
         for (int i = 0; i < steps.length; i++) {
             LinearLayout sr = row(); sr.setPadding(0, dp(5), 0, dp(5));
             TextView no = text(String.valueOf(i + 1), 13, Color.BLACK, true);
@@ -218,6 +219,7 @@ public final class PhoneActivity extends Activity implements Data.Listener {
         if (!Perms.location(this)) { need.add(Manifest.permission.ACCESS_FINE_LOCATION); need.add(Manifest.permission.ACCESS_COARSE_LOCATION); }
         if (!Perms.bluetooth(this) && Build.VERSION.SDK_INT >= 31) need.add(Manifest.permission.BLUETOOTH_CONNECT);
         if (!Perms.notify(this) && Build.VERSION.SDK_INT >= 33) need.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (!Perms.music(this)) need.add(Perms.musicPerm());   // Koçak Radyo: telefondaki müzikler
         if (need.isEmpty()) { refresh(); return; }
         requestPermissions(need.toArray(new String[0]), 1);
     }

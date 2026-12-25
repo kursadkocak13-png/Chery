@@ -277,6 +277,7 @@ Telefona kurulup Android Auto ile araç ekranına yansıyan sürüm (`android/au
 - **Araç ekranı menüsü:** küçük resimli tema listesi, canlı araç bilgisi (OBD) ve yolculuk sıfırlama, sesli yönlendirme anahtarı, hız uyarısı sınırı.
 - **Navigasyon:** adres arama, yakındaki benzinlik / otopark / yemek, son gidilenler, OSRM rota, Türkçe sesli yön tarifi, yeniden rota; dönüş bilgisi Android Auto'ya da gönderilir.
 - **OBD (ELM327 Bluetooth):** telefona bağlanır; gerçek devir, hız, motor sıcaklığı, depo yüzdesi, tüketim, dış sıcaklık, **akü/şarj voltajı, turbo basıncı (emme basıncı − atmosfer), motor yükü, arıza lambası ve kayıtlı arıza kodları** (P0420 gibi; yalnızca okunur, silinmez). Okunan PID'ler OBDb'nin Tiggo 7 / 7 Pro / 8 listelerinde motor beyninin desteklediği komutlardır. Adaptör yoksa devir hızdan tahmin edilir.
+- **Koçak Radyo (Android Auto medya ekranı):** en çok dinlenen Türk internet radyoları (radio-browser.info, 6 saat önbellek, çevrimdışı yedek liste), kalp düğmesiyle favoriler, telefondaki müzikler; "Hey Google, Kral FM çal" sesli arama; navigasyon konuşurken ses kısılır, telefon gelince durur; istasyon logolu kapak.
 - **Uyarılar:** arıza lambası, düşük şarj voltajı, hararet ve az yakıt ekranın üst ortasında yanıp sönen uyarı olarak çıkar.
 - **Telefon ekranı:** canlı önizleme, mod ve tema seçimi, ayarlar, OBD adaptörü, Android Auto kurulum adımları.
 - Play Store dışı kurulduğu için Android Auto'da *Geliştirici ayarları → Bilinmeyen kaynaklar* açılmalıdır.

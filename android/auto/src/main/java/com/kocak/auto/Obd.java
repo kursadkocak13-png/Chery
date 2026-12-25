@@ -102,6 +102,7 @@ final class Obd {
             String r = cmd(in, out, "0100", 12000);
             if (r.contains("UNABLE") || r.contains("ERROR")) throw new IOException("Araç cevap vermedi (kontak açık mı?)");
             d.obdStatus("connected", name, null);
+            d.wantDtc = true;   // her bağlantıda arıza kodlarını yeniden oku
             int n = 0;
             Double coolant = null, fuel = null, lph = null, amb = null;
             double iat = 25;

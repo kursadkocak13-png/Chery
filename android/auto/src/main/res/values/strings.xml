@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Koçak Drive Auto</string>
+    <string name="radio_name">Koçak Radyo</string>
 </resources>
