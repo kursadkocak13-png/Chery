@@ -550,60 +550,152 @@ final class Gauges {
     Bitmap artwork(Frame d, String caption, long now, int s) { return artwork(d, caption, now, s, "scene", null); }
 
     /**
-     * Klasik araç göstergesi: solda hız, sağda devir, ortada CHERY yazısı ya da kullanıcının araç fotoğrafı.
-     * bg: "scene" (gece yolu + CHERY), "photo" (ortada fotoğraf), "plain" (sade zemin + CHERY)
+     * Aracın kendi göstergesine benzer düzen (kare, Android Auto medya kapağı):
+     * üstte saat · vites · dış sıcaklık; solda analog hız kadranı + yakıt yayı; ortada büyük dijital hız ve araç;
+     * sağda müzik/yolculuk kadranı + devir halkası + motor sıcaklığı yayı; altta menzil · mod · yolculuk.
+     * bg: "light" (açık, araç gibi), "scene" (gece), "plain" (koyu sade), "photo" (ortada kullanıcının araç fotoğrafı)
      */
     Bitmap artwork(Frame d, String caption, long now, int s, String bg, Bitmap photo) {
         Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.RGB_565);
         Canvas c = new Canvas(b);
-        if ("plain".equals(bg)) { fill(Color.BLACK); p.setShader(new RadialGradient(s * .5f, s * .45f, s * .75f, a(ac, .2f), 0xFF05070B, Shader.TileMode.CLAMP)); c.drawRect(0, 0, s, s, p); }
-        else scene(c, s, s, d.noSpeed ? 0 : d.v, now);
-        float r = s * .18f, cy = s * .4f, lx = s * .2f, rx = s * .8f;
-        // üst orta: CHERY yazısı
-        wordmark(c, s * .5f, s * .1f, s * .062f);
-        // orta: vites, saat, yolculuk (iki kadranın arasında)
-        float mx = s * .5f;
-        text(c, d.v < 1 && !d.noSpeed ? "P" : d.gear > 0 ? "D" + d.gear : "D", mx, cy - s * .035f, s * .075f, Color.WHITE, 800);
-        text(c, new java.text.SimpleDateFormat("HH:mm", new Locale("tr")).format(new java.util.Date(now)), mx, cy + s * .035f, s * .036f, 0xFFB8C2D6, 700);
-        text(c, num(d.trip, 1) + " km", mx, cy + s * .085f, s * .03f, 0xFF8592A8, 700);
-        if (!Double.isNaN(d.volt)) text(c, num(d.volt, 1) + " V", mx, cy + s * .125f, s * .03f, d.lowVolt ? 0xFFFF5A36 : 0xFF8592A8, 700);
-        // alt orta: araç (çizim ya da kullanıcının fotoğrafı)
+        boolean L = "light".equals(bg) || "photo".equals(bg);
+        if (L) {
+            fill(Color.BLACK); p.setShader(new RadialGradient(s * .5f, s * .45f, s * .8f, new int[]{0xFFF4F6F9, 0xFFDCE1E8, 0xFFB9C1CC}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP)); c.drawRect(0, 0, s, s, p);
+        } else if ("scene".equals(bg)) scene(c, s, s, d.noSpeed ? 0 : d.v, now);
+        else { fill(Color.BLACK); p.setShader(new RadialGradient(s * .5f, s * .45f, s * .8f, a(ac, .2f), 0xFF05070B, Shader.TileMode.CLAMP)); c.drawRect(0, 0, s, s, p); }
+        int ink = L ? 0xFF2C333D : Color.WHITE, soft = L ? 0xFF6A7380 : 0xFF8592A8, face = L ? 0xFFFAFBFC : 0xFF0B0F18, rim = L ? 0xFFB4BCC8 : 0xFF2A3344;
+        int acc = L ? 0xFF2D7FE0 : ac;
+        float r = s * .185f, cy = s * .4f, lx = s * .235f, rx = s * .765f;
+
+        // ---- üst çubuk: saat · vites · dış sıcaklık
+        float ty = s * .055f;
+        fill(L ? 0x22000000 : 0x33FFFFFF);
+        path.reset(); path.moveTo(s * .4f, 0); path.lineTo(s * .6f, 0); path.lineTo(s * .57f, ty * 1.6f); path.lineTo(s * .43f, ty * 1.6f); path.close(); c.drawPath(path, p);
+        text(c, new java.text.SimpleDateFormat("HH:mm", new Locale("tr")).format(new java.util.Date(now)), s * .3f, ty, s * .042f, ink, 700);
+        text(c, d.v < 1 && !d.noSpeed ? "P" : "D", s * .5f, ty * .95f, s * .062f, ink, 800);
+        text(c, Double.isNaN(d.ambient) ? "--°C" : num(d.ambient, 1) + "°C", s * .7f, ty, s * .042f, ink, 700);
+
+        // ---- sol: analog hız kadranı
+        dialFace(c, lx, cy, r, face, rim, L);
+        double max = 260;
+        for (int i = 0; i <= 52; i++) {
+            double a0 = Math.toRadians(135 + 270 * i / 52.0);
+            boolean maj = i % 4 == 0;
+            float r1 = r * (maj ? .84f : .88f), r2 = r * .93f;
+            stroke(maj ? s * .005f : s * .0025f, soft);
+            c.drawLine(lx + (float) Math.cos(a0) * r1, cy + (float) Math.sin(a0) * r1, lx + (float) Math.cos(a0) * r2, cy + (float) Math.sin(a0) * r2, p);
+            if (maj) text(c, String.valueOf(i * 5), lx + (float) Math.cos(a0) * r * .69f, cy + (float) Math.sin(a0) * r * .69f, r * .115f, ink, 600);
+        }
+        text(c, "km/h", lx, cy - r * .38f, r * .09f, soft, 600);
+        // hız sınırı rozeti
+        if (d.limit > 0 && d.limit < 200) {
+            float bx = lx, by = cy + r * .32f, br = r * .15f;
+            fill(Color.WHITE); c.drawCircle(bx, by, br, p);
+            stroke(br * .2f, 0xFFE0242E); c.drawCircle(bx, by, br * .9f, p);
+            text(c, String.valueOf(Math.round(d.limit)), bx, by, br * .85f, 0xFF1A1A1A, 800);
+        }
+        // ibre
+        double fr = Math.max(0, Math.min(1, (d.noSpeed ? 0 : d.v) / max));
+        double na = Math.toRadians(135 + 270 * fr);
+        stroke(s * .007f, 0xFFE0242E); p.setShadowLayer(s * .01f, 0, 0, 0x88E0242E);
+        c.drawLine(lx - (float) Math.cos(na) * r * .1f, cy - (float) Math.sin(na) * r * .1f, lx + (float) Math.cos(na) * r * .8f, cy + (float) Math.sin(na) * r * .8f, p);
+        fill(L ? 0xFFE6E9EE : 0xFF1A2130); c.drawCircle(lx, cy, r * .09f, p);
+        stroke(s * .004f, rim); c.drawCircle(lx, cy, r * .09f, p);
+        text(c, modeName(mode), lx, cy + r * .64f, r * .11f, mode.equals("eco") ? 0xFF1FA85A : mode.equals("sport") ? 0xFFE0242E : acc, 800);
+        // yakıt yayı (dış sol alt)
+        sideArc(c, lx, cy, r * 1.08f, 105, 60, Double.isNaN(d.fuel) ? Double.NaN : d.fuel / 100, true, "F", "E", acc, soft, s, d.fuel < 12);
+
+        // ---- sağ: müzik / yolculuk kadranı + devir halkası
+        dialFace(c, rx, cy, r, face, rim, L);
+        double k = Math.max(0, Math.min(1, d.rpm / 7000));
+        stroke(s * .012f, L ? 0x14000000 : 0x1AFFFFFF); arc(c, rx, cy, r * .93f, 135, 270);
+        int rc = d.rpm > 6000 ? 0xFFE0242E : d.rpm > 4500 ? 0xFFF0A020 : acc;
+        stroke(s * .012f, rc); arc(c, rx, cy, r * .93f, 135, (float) (270 * k));
+        boolean music = caption != null && caption.startsWith("♪");
+        String title = music ? caption.substring(1).trim() : "Koçak Drive";
+        tp.setTextSize(r * .13f); tp.setTypeface(face(800));
+        while (title.length() > 4 && tp.measureText(title) > r * 1.45f) title = title.substring(0, title.length() - 2) + "…";
+        text(c, music ? "♪ Çalıyor" : "Yolculuk", rx, cy - r * .58f, r * .09f, soft, 700);
+        text(c, title, rx, cy - r * .42f, r * .13f, ink, 800);
+        String[][] rows = {
+            {"rpm", String.valueOf(Math.round(d.rpm / 50) * 50) + (d.rpmReal ? "" : " ~")},
+            {"L/100", Double.isNaN(d.cons) ? "--,-" : num(d.cons, 1)},
+            {"km", num(d.trip, 1)},
+            {"akü", Double.isNaN(d.volt) ? "--,- V" : num(d.volt, 1) + " V"}};
+        for (int i = 0; i < rows.length; i++) {
+            float yy = cy - r * .17f + i * r * .2f;
+            text(c, rows[i][1], rx + r * .12f, yy, r * .13f, i == 3 && d.lowVolt ? 0xFFE0242E : ink, 700, Paint.Align.RIGHT);
+            text(c, rows[i][0], rx + r * .2f, yy, r * .085f, soft, 600, Paint.Align.LEFT);
+        }
+        // motor sıcaklığı yayı (dış sağ alt)
+        sideArc(c, rx, cy, r * 1.08f, 15, 60, Double.isNaN(d.coolant) ? Double.NaN : (d.coolant - 50) / 80, false, "H", "C", acc, soft, s, d.coolant > 110);
+
+        // ---- orta: dijital hız ve araç
+        text(c, d.noSpeed ? "--" : String.valueOf(Math.round(d.v)), s * .5f, s * .26f, s * .11f, d.v > d.limit && !d.noSpeed ? 0xFFE0242E : ink, 800);
+        text(c, "km/h", s * .5f, s * .33f, s * .03f, soft, 600);
         if ("photo".equals(bg) && photo != null) {
-            RectF in = new RectF(s * .2f, s * .62f, s * .8f, s * .85f);
+            // şeffaf PNG (kesilmiş araç) çerçevesiz ortalanır; normal fotoğraf yuvarlak çerçevede
+            boolean cut = L;   // açık görünümde fotoğraf zemine yumuşak geçişle karışır, koyuda çerçevede durur
+            RectF in = cut ? new RectF(s * .13f, s * .53f, s * .87f, s * .93f) : new RectF(s * .24f, s * .62f, s * .76f, s * .86f);
             float rr = s * .03f;
-            c.save();
-            path.reset(); path.addRoundRect(in, rr, rr, Path.Direction.CW); c.clipPath(path);
-            float k = Math.max(in.width() / photo.getWidth(), in.height() / photo.getHeight());
-            float w = photo.getWidth() * k, h = photo.getHeight() * k;
-            c.drawBitmap(photo, null, new RectF(in.centerX() - w / 2, in.centerY() - h / 2, in.centerX() + w / 2, in.centerY() + h / 2), new Paint(Paint.FILTER_BITMAP_FLAG));
-            fill(Color.BLACK); p.setShader(new LinearGradient(0, in.top, 0, in.bottom, new int[]{0x55000000, 0x00000000, 0x66000000}, new float[]{0, .5f, 1}, Shader.TileMode.CLAMP)); c.drawRect(in, p);
-            c.restore();
-            stroke(s * .005f, a(ac, .85f)); p.setShadowLayer(s * .02f, 0, 0, ac); c.drawRoundRect(in, rr, rr, p);
+            float kk = cut ? Math.min(in.width() / photo.getWidth(), in.height() / photo.getHeight()) : Math.max(in.width() / photo.getWidth(), in.height() / photo.getHeight());
+            float w = photo.getWidth() * kk, h = photo.getHeight() * kk;
+            RectF dst = new RectF(in.centerX() - w / 2, in.centerY() - h / 2, in.centerX() + w / 2, in.centerY() + h / 2);
+            if (cut) {
+                // kenarları yumuşak geçişle zemine karıştır (kesilmiş PNG'nin köşeleri görünmesin)
+                Bitmap tmp = Bitmap.createBitmap(Math.max(1, Math.round(dst.width())), Math.max(1, Math.round(dst.height())), Bitmap.Config.ARGB_8888);
+                Canvas tc = new Canvas(tmp);
+                tc.drawBitmap(photo, null, new RectF(0, 0, tmp.getWidth(), tmp.getHeight()), new Paint(Paint.FILTER_BITMAP_FLAG));
+                Paint mk = new Paint(Paint.ANTI_ALIAS_FLAG);
+                mk.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+                android.graphics.Matrix mx2 = new android.graphics.Matrix(); mx2.setScale(1, tmp.getHeight() / (float) tmp.getWidth(), tmp.getWidth() / 2f, tmp.getHeight() / 2f);
+                RadialGradient rg = new RadialGradient(tmp.getWidth() / 2f, tmp.getHeight() / 2f, tmp.getWidth() / 2f, new int[]{0xFF000000, 0xFF000000, 0x00000000}, new float[]{0, .8f, 1}, Shader.TileMode.CLAMP);
+                rg.setLocalMatrix(mx2); mk.setShader(rg);
+                tc.drawRect(0, 0, tmp.getWidth(), tmp.getHeight(), mk);
+                c.drawBitmap(tmp, dst.left, dst.top, null);
+            } else {
+                c.save();
+                path.reset(); path.addRoundRect(in, rr, rr, Path.Direction.CW); c.clipPath(path);
+                c.drawBitmap(photo, null, dst, new Paint(Paint.FILTER_BITMAP_FLAG));
+                c.restore();
+            }
+            if (!cut) { stroke(s * .004f, L ? rim : a(ac, .85f)); c.drawRoundRect(in, rr, rr, p); }
         } else {
-            suv(c, s * .5f, s * .735f, s * .56f);
+            suvLight = L;
+            suv(c, s * .5f, s * .735f, s * .5f);
+            suvLight = false;
         }
-        // kadranlar
-        speedDial(c, lx, cy, r, d, (now / 400) % 2 == 0);
-        rpmDial(c, rx, cy, r, d, now);
-        if (caption != null && !caption.isEmpty()) {
-            String cp = caption;
-            tp.setTextSize(s * .036f); tp.setTypeface(face(700));
-            while (cp.length() > 4 && tp.measureText(cp) > s * .9f) cp = cp.substring(0, cp.length() - 2) + "…";
-            fill(0xB0000000); rf.set(s * .08f, s * .885f, s * .92f, s * .955f); c.drawRoundRect(rf, s * .035f, s * .035f, p);
-            text(c, cp, s * .5f, s * .92f, s * .036f, a(ac, .95f), 700);
-        }
-        alerts(c, new Rect(0, (int) (s * .16f), s, s), d, now);   // CHERY yazısının altında
+
+        // ---- alt satır: menzil · yolculuk
+        text(c, (Double.isNaN(d.range) ? "---" : String.valueOf(Math.round(d.range))) + " km", s * .1f, s * .93f, s * .036f, ink, 700, Paint.Align.LEFT);
+        text(c, num(d.trip, 1) + " km", s * .9f, s * .93f, s * .036f, ink, 700, Paint.Align.RIGHT);
+        if (!music && caption != null) text(c, "Koçak Drive", s * .5f, s * .93f, s * .03f, soft, 700);
+        alerts(c, new Rect(0, (int) (s * .52f), s, s), d, now);   // kadranlarla araç arasında
         return b;
     }
 
-    /** Aralıklı harflerle parlayan CHERY yazısı */
-    private void wordmark(Canvas c, float cx, float cy, float size) {
-        tp.setTextSize(size); tp.setTypeface(face(800)); tp.setLetterSpacing(.18f);
-        tp.setColor(Color.WHITE); tp.setShadowLayer(size * .5f, 0, 0, a(ac, .9f));
-        tp.setTextAlign(Paint.Align.CENTER);
-        c.drawText("CHERY", cx, cy + size * .35f, tp);
-        tp.setShadowLayer(0, 0, 0, 0); tp.setLetterSpacing(0);
-        stroke(size * .05f, a(ac, .9f)); c.drawLine(cx - size * 2f, cy + size * .75f, cx + size * 2f, cy + size * .75f, p);
+    boolean suvLight;
+
+    private void dialFace(Canvas c, float cx, float cy, float r, int face, int rim, boolean light) {
+        fill(face); p.setShader(new RadialGradient(cx, cy - r * .2f, r * 1.1f, light ? 0xFFFFFFFF : mix(face, ac, .12f), light ? 0xFFE3E7EC : 0xFF05070B, Shader.TileMode.CLAMP));
+        p.setShadowLayer(r * .08f, 0, r * .03f, light ? 0x40000000 : 0x80000000); c.drawCircle(cx, cy, r, p);
+        stroke(r * .035f, rim); c.drawCircle(cx, cy, r, p);
+        stroke(r * .01f, light ? 0x30FFFFFF : 0x22FFFFFF); c.drawCircle(cx, cy, r * .96f, p);
+    }
+
+    /** Kadranın dışında küçük yay gösterge (yakıt ya da motor sıcaklığı) */
+    private void sideArc(Canvas c, float cx, float cy, float r, float a0, float sweep, double f, boolean left, String hi, String lo, int col, int soft, int s, boolean warn) {
+        stroke(s * .008f, 0x22000000 | (soft & 0xFFFFFF)); arc(c, cx, cy, r, a0, sweep);
+        if (!Double.isNaN(f)) {
+            float ff = (float) Math.max(0, Math.min(1, f));
+            stroke(s * .008f, warn ? 0xFFE0242E : col);
+            if (left) arc(c, cx, cy, r, a0 + sweep * (1 - ff), sweep * ff); else arc(c, cx, cy, r, a0, sweep * ff);
+        }
+        // sol yayda üst uç F (dolu), alt uç E; sağ yayda üst uç H, alt uç C
+        double top = left ? Math.toRadians(a0 + sweep) : Math.toRadians(a0);
+        double bot = left ? Math.toRadians(a0) : Math.toRadians(a0 + sweep);
+        text(c, hi, cx + (float) Math.cos(top) * r * 1.09f, cy + (float) Math.sin(top) * r * 1.09f, s * .028f, soft, 700);
+        text(c, lo, cx + (float) Math.cos(bot) * r * 1.09f, cy + (float) Math.sin(bot) * r * 1.09f, s * .028f, soft, 700);
     }
 
     /** Yandan SUV çizimi: metalik boya, koyu camlar, alüminyum jantlar, LED farlar */
@@ -612,7 +704,7 @@ final class Gauges {
         float R = w * .1f, wr = w * .085f;
         float fx = x0 + w * .79f, bx = x0 + w * .21f, wy = y0 + h * .8f;
         // zemin ışığı ve gölge
-        fill(Color.BLACK); p.setShader(new RadialGradient(cx, wy + wr, w * .6f, new int[]{a(ac, .5f), a(ac, .12f), 0}, new float[]{0, .4f, 1}, Shader.TileMode.CLAMP)); c.drawOval(cx - w * .62f, wy + wr - h * .08f, cx + w * .62f, wy + wr + h * .1f, p);
+        fill(Color.BLACK); p.setShader(new RadialGradient(cx, wy + wr, w * .6f, new int[]{a(suvLight ? 0xFF000000 : ac, suvLight ? .25f : .5f), a(ac, suvLight ? 0 : .12f), 0}, new float[]{0, .4f, 1}, Shader.TileMode.CLAMP)); c.drawOval(cx - w * .62f, wy + wr - h * .08f, cx + w * .62f, wy + wr + h * .1f, p);
         fill(0xC0000000); c.drawOval(x0 + w * .06f, wy + wr - h * .05f, x0 + w * .94f, wy + wr + h * .04f, p);
         // gövde
         path.reset();
@@ -632,9 +724,10 @@ final class Gauges {
         path.lineTo(bx + R, wy);
         path.arcTo(new RectF(bx - R, wy - R, bx + R, wy + R), 0, -180, false);
         path.close();
-        int top = mix(0xFF3A4458, ac, .35f), mid = mix(0xFF1A2130, ac, .18f);
-        fill(Color.BLACK); p.setShader(new LinearGradient(0, y0 + h * .1f, 0, wy + R, new int[]{top, mid, 0xFF0A0D14}, new float[]{0, .45f, 1}, Shader.TileMode.CLAMP)); c.drawPath(path, p);
-        stroke(w * .006f, a(ac, .9f)); p.setShadowLayer(w * .025f, 0, 0, ac); c.drawPath(path, p);
+        int top = suvLight ? 0xFFFFFFFF : mix(0xFF3A4458, ac, .35f), mid = suvLight ? 0xFFE4E8EE : mix(0xFF1A2130, ac, .18f);
+        fill(Color.BLACK); p.setShader(new LinearGradient(0, y0 + h * .1f, 0, wy + R, new int[]{top, mid, suvLight ? 0xFFA9B1BE : 0xFF0A0D14}, new float[]{0, .45f, 1}, Shader.TileMode.CLAMP)); c.drawPath(path, p);
+        if (suvLight) stroke(w * .004f, 0xFF8A93A0); else { stroke(w * .006f, a(ac, .9f)); p.setShadowLayer(w * .025f, 0, 0, ac); }
+        c.drawPath(path, p);
         // camlar
         Path g = new Path();
         g.moveTo(x0 + w * .1f, y0 + h * .36f);
@@ -643,7 +736,7 @@ final class Gauges {
         g.quadTo(x0 + w * .63f, y0 + h * .19f, x0 + w * .67f, y0 + h * .27f);
         g.lineTo(x0 + w * .72f, y0 + h * .37f);
         g.close();
-        fill(Color.BLACK); p.setShader(new LinearGradient(x0, y0 + h * .18f, x0 + w * .3f, y0 + h * .38f, new int[]{0xFF2A3448, 0xFF06080D, a(ac, .35f)}, new float[]{0, .55f, 1}, Shader.TileMode.CLAMP)); c.drawPath(g, p);
+        fill(Color.BLACK); p.setShader(new LinearGradient(x0, y0 + h * .18f, x0 + w * .3f, y0 + h * .38f, new int[]{0xFF2A3448, 0xFF06080D, suvLight ? 0xFF3A4458 : a(ac, .35f)}, new float[]{0, .55f, 1}, Shader.TileMode.CLAMP)); c.drawPath(g, p);
         // direkler
         fill(0xFF0A0D14);
         c.drawRect(x0 + w * .42f, y0 + h * .18f, x0 + w * .445f, y0 + h * .37f, p);

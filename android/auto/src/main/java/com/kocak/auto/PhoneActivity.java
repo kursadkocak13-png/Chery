@@ -162,9 +162,9 @@ public final class PhoneActivity extends Activity implements Data.Listener {
         sc.addView(text(getString(R.string.bg_title), 13, SOFT, false));
         LinearLayout bgr = row(); bgr.setPadding(0, dp(4), 0, dp(4));
         bgBtns = new TextView[]{
-            button(getString(R.string.bg_scene), false, v -> setBg("scene")),
+            button(getString(R.string.bg_light), false, v -> setBg("light")),
             button(getString(R.string.bg_photo), false, v -> pickPhoto()),
-            button(getString(R.string.bg_plain), false, v -> setBg("plain"))};
+            button(getString(R.string.bg_scene), false, v -> setBg("scene"))};
         for (TextView t : bgBtns) bgr.addView(t, weight());
         sc.addView(bgr);
 
@@ -232,8 +232,8 @@ public final class PhoneActivity extends Activity implements Data.Listener {
     private void setBg(String m) { d.set("bg", m); markBg(); }
     private void markBg() {
         if (bgBtns == null) return;
-        String m = d.prefs.getString("bg", "scene");
-        String[] ids = {"scene", "photo", "plain"};
+        String m = d.prefs.getString("bg", "light");
+        String[] ids = {"light", "photo", "scene"};
         for (int i = 0; i < 3; i++) {
             GradientDrawable g = new GradientDrawable(); g.setCornerRadius(dp(10));
             boolean on = ids[i].equals(m);
@@ -266,7 +266,7 @@ public final class PhoneActivity extends Activity implements Data.Listener {
             if (b == null) return false;
             float k = 720f / Math.min(b.getWidth(), b.getHeight());
             if (k < 1) b = android.graphics.Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true);
-            try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(getFilesDir(), MediaService.BG_FILE))) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out); }
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(getFilesDir(), MediaService.BG_FILE))) { b.compress(b.hasAlpha() ? android.graphics.Bitmap.CompressFormat.PNG : android.graphics.Bitmap.CompressFormat.JPEG, 90, out); }   // şeffaf PNG korunur
             return true;
         } catch (Exception e) { return false; }
     }

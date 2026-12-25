@@ -378,7 +378,7 @@ public final class MediaService extends MediaBrowserService {
             Gauges.Frame f = Gauges.frame(data);
             gz.setup(data.theme(), data.mode());
             long now = System.currentTimeMillis();
-            String bg = data.prefs.getString("bg", "scene");
+            String bg = data.prefs.getString("bg", "light");
             art = gz.artwork(f, it.gauge ? Gauges.modeName(data.mode()) + " · Koçak Drive" : "♪ " + it.title, now, 480, bg, "photo".equals(bg) ? photo() : null);
             String line = (f.noSpeed ? "GPS bekleniyor" : Math.round(f.v) + " km/h") + " · " + Math.round(f.rpm / 50) * 50 + " rpm"
                     + (Double.isNaN(f.coolant) ? "" : " · " + Math.round(f.coolant) + "°C") + (Double.isNaN(f.fuel) ? "" : " · %" + Math.round(f.fuel));
