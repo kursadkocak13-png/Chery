@@ -549,54 +549,97 @@ final class Gauges {
      */
     Bitmap artwork(Frame d, String caption, long now, int s) { return artwork(d, caption, now, s, "scene", null); }
 
-    /** bg: "scene" (gece yolu sahnesi), "photo" (kullanıcının fotoğrafı), "plain" (sade degrade) */
+    /**
+     * Klasik araç göstergesi: solda hız, sağda devir, ortada CHERY yazısı ya da kullanıcının araç fotoğrafı.
+     * bg: "scene" (gece yolu + CHERY), "photo" (ortada fotoğraf), "plain" (sade zemin + CHERY)
+     */
     Bitmap artwork(Frame d, String caption, long now, int s, String bg, Bitmap photo) {
         Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.RGB_565);
         Canvas c = new Canvas(b);
-        if ("photo".equals(bg) && photo != null) photoBg(c, s, photo);
-        else if ("plain".equals(bg)) { fill(Color.BLACK); p.setShader(new RadialGradient(s * .5f, s * .42f, s * .75f, a(ac, .22f), 0xFF05070B, Shader.TileMode.CLAMP)); c.drawRect(0, 0, s, s, p); }
+        if ("plain".equals(bg)) { fill(Color.BLACK); p.setShader(new RadialGradient(s * .5f, s * .45f, s * .75f, a(ac, .2f), 0xFF05070B, Shader.TileMode.CLAMP)); c.drawRect(0, 0, s, s, p); }
         else scene(c, s, s, d.noSpeed ? 0 : d.v, now);
-        float cx = s * .5f, cy = s * .44f, r = s * .32f;
-        // devir yayı (kadranın dışında)
-        double fr = clamp(d.rpm / 7000, 0, 1);
-        int rc = d.rpm > 6000 ? 0xFFFF3048 : d.rpm > 4500 ? 0xFFFFB020 : ac;
-        stroke(s * .022f, 0x1AFFFFFF); arc(c, cx, cy, r * 1.2f, 135, 270);
-        stroke(s * .022f, rc); p.setShadowLayer(s * .02f, 0, 0, rc); arc(c, cx, cy, r * 1.2f, 135, (float) (270 * fr));
-        for (int i = 0; i <= 7; i++) {
-            double a = Math.toRadians(135 + 270 * i / 7.0);
-            text(c, String.valueOf(i), cx + (float) Math.cos(a) * r * 1.33f, cy + (float) Math.sin(a) * r * 1.33f + s * .012f, s * .032f, i >= 6 ? 0xFFFF5A6A : 0xFF8592A8, 800);
+        float r = s * .158f, cy = s * .48f, lx = s * .19f, rx = s * .81f;
+        // orta ekran
+        rf.set(s * .385f, s * .22f, s * .615f, s * .76f);
+        float rr = s * .035f;
+        fill(0xF0070A12); p.setShadowLayer(s * .03f, 0, 0, a(ac, .5f)); c.drawRoundRect(rf, rr, rr, p);
+        RectF in = new RectF(rf);
+        if ("photo".equals(bg) && photo != null) {
+            c.save();
+            path.reset(); path.addRoundRect(in, rr, rr, Path.Direction.CW); c.clipPath(path);
+            float k = Math.max(in.width() / photo.getWidth(), in.height() / photo.getHeight());
+            float w = photo.getWidth() * k, h = photo.getHeight() * k;
+            c.drawBitmap(photo, null, new RectF(in.centerX() - w / 2, in.centerY() - h / 2, in.centerX() + w / 2, in.centerY() + h / 2), new Paint(Paint.FILTER_BITMAP_FLAG));
+            fill(Color.BLACK); p.setShader(new LinearGradient(0, in.top, 0, in.bottom, new int[]{0xCC000000, 0x00000000, 0x00000000, 0xE0000000}, new float[]{0, .28f, .6f, 1}, Shader.TileMode.CLAMP)); c.drawRect(in, p);
+            c.restore();
+            wordmark(c, in.centerX(), in.top + in.height() * .1f, in.width() * .16f);
+        } else {
+            fill(Color.BLACK); p.setShader(new RadialGradient(in.centerX(), in.top + in.height() * .4f, in.width() * .8f, a(ac, .28f), 0, Shader.TileMode.CLAMP)); c.drawRoundRect(in, rr, rr, p);
+            wordmark(c, in.centerX(), in.top + in.height() * .2f, in.width() * .16f);
+            text(c, "TIGGO 7", in.centerX(), in.top + in.height() * .32f, in.width() * .09f, 0xFFB8C2D6, 700);
+            suv(c, in.centerX(), in.top + in.height() * .55f, in.width() * .9f);
         }
-        speedDial(c, cx, cy, r, d, (now / 400) % 2 == 0);
-        // devir sayısı kadranın altında
-        text(c, Math.round(d.rpm / 50) * 50 + " rpm" + (d.rpmReal ? "" : " ~"), cx, cy + r * 1.19f, s * .042f, rc == ac ? Color.WHITE : rc, 800);
-        // bilgi satırı
-        List<String> it = new ArrayList<>();
-        if (!Double.isNaN(d.coolant)) it.add("🌡 " + Math.round(d.coolant) + "°");
-        if (!Double.isNaN(d.fuel)) it.add("⛽ %" + Math.round(d.fuel));
-        if (!Double.isNaN(d.cons)) it.add("💧 " + num(d.cons, 1));
-        if (!Double.isNaN(d.volt)) it.add("🔋 " + num(d.volt, 1) + "V");
-        if (it.isEmpty()) it.add(num(d.trip, 1) + " km yolculuk");
-        float y = s * .895f, chH = s * .066f, gap = s * .015f;
-        tp.setTextSize(chH * .5f); tp.setTypeface(face(700));
-        float tw = 0; float[] ws = new float[it.size()];
-        for (int i = 0; i < it.size(); i++) { ws[i] = tp.measureText(it.get(i)) + chH * .8f; tw += ws[i] + gap; }
-        float x = cx - (tw - gap) / 2;
-        for (int i = 0; i < it.size(); i++) {
-            rf.set(x, y - chH / 2, x + ws[i], y + chH / 2);
-            fill(0xE00B0F18); c.drawRoundRect(rf, chH / 2, chH / 2, p);
-            stroke(1.5f, 0x22FFFFFF); c.drawRoundRect(rf, chH / 2, chH / 2, p);
-            text(c, it.get(i), x + ws[i] / 2, y, chH * .5f, Color.WHITE, 700);
-            x += ws[i] + gap;
-        }
+        stroke(s * .004f, a(ac, .7f)); c.drawRoundRect(rf, rr, rr, p);
+        // ortanın altı: yolculuk ve akü
+        String l1 = num(d.trip, 1) + " km", l2 = !Double.isNaN(d.volt) ? "🔋 " + num(d.volt, 1) + " V" : !Double.isNaN(d.range) ? "Menzil " + Math.round(d.range) : "yolculuk";
+        text(c, l1, in.centerX(), in.bottom - in.height() * .12f, in.width() * .1f, Color.WHITE, 800);
+        text(c, l2, in.centerX(), in.bottom - in.height() * .045f, in.width() * .075f, 0xFF8592A8, 700);
+        // kadranlar
+        speedDial(c, lx, cy, r, d, (now / 400) % 2 == 0);
+        rpmDial(c, rx, cy, r, d, now);
         if (caption != null && !caption.isEmpty()) {
             String cp = caption;
             tp.setTextSize(s * .036f); tp.setTypeface(face(700));
             while (cp.length() > 4 && tp.measureText(cp) > s * .9f) cp = cp.substring(0, cp.length() - 2) + "…";
-            text(c, cp, cx, s * .968f, s * .034f, a(ac, .95f), 700);
+            fill(0xC0000000); rf.set(s * .05f, s * .86f, s * .95f, s * .94f); c.drawRoundRect(rf, s * .04f, s * .04f, p);
+            text(c, cp, s * .5f, s * .9f, s * .036f, a(ac, .95f), 700);
         }
-        // uyarılar en üstte
         alerts(c, new Rect(0, 0, s, s), d, now);
         return b;
+    }
+
+    /** Aralıklı harflerle parlayan CHERY yazısı */
+    private void wordmark(Canvas c, float cx, float cy, float size) {
+        tp.setTextSize(size); tp.setTypeface(face(800)); tp.setLetterSpacing(.18f);
+        tp.setColor(Color.WHITE); tp.setShadowLayer(size * .5f, 0, 0, a(ac, .9f));
+        tp.setTextAlign(Paint.Align.CENTER);
+        c.drawText("CHERY", cx, cy + size * .35f, tp);
+        tp.setShadowLayer(0, 0, 0, 0); tp.setLetterSpacing(0);
+        stroke(size * .05f, a(ac, .9f)); c.drawLine(cx - size * 2f, cy + size * .75f, cx + size * 2f, cy + size * .75f, p);
+    }
+
+    /** Yandan sade SUV silüeti (çizgi, tema renginde parlar) */
+    private void suv(Canvas c, float cx, float cy, float w) {
+        float h = w * .42f, x0 = cx - w / 2, y0 = cy - h / 2;
+        path.reset();
+        path.moveTo(x0 + w * .02f, y0 + h * .78f);
+        path.lineTo(x0 + w * .03f, y0 + h * .52f);
+        path.quadTo(x0 + w * .05f, y0 + h * .42f, x0 + w * .2f, y0 + h * .38f);
+        path.lineTo(x0 + w * .32f, y0 + h * .1f);
+        path.quadTo(x0 + w * .36f, y0 + h * .02f, x0 + w * .46f, y0 + h * .02f);
+        path.lineTo(x0 + w * .78f, y0 + h * .04f);
+        path.quadTo(x0 + w * .86f, y0 + h * .06f, x0 + w * .9f, y0 + h * .3f);
+        path.lineTo(x0 + w * .97f, y0 + h * .4f);
+        path.quadTo(x0 + w * .99f, y0 + h * .5f, x0 + w * .98f, y0 + h * .78f);
+        path.close();
+        fill(0xFF0E131E); p.setShader(new LinearGradient(0, y0, 0, y0 + h, 0xFF1C2433, 0xFF080B12, Shader.TileMode.CLAMP)); c.drawPath(path, p);
+        stroke(w * .012f, a(ac, .95f)); p.setShadowLayer(w * .03f, 0, 0, ac); c.drawPath(path, p);
+        // camlar
+        path.reset();
+        path.moveTo(x0 + w * .25f, y0 + h * .38f); path.lineTo(x0 + w * .35f, y0 + h * .13f); path.lineTo(x0 + w * .58f, y0 + h * .12f); path.lineTo(x0 + w * .58f, y0 + h * .38f); path.close();
+        path.moveTo(x0 + w * .62f, y0 + h * .38f); path.lineTo(x0 + w * .62f, y0 + h * .12f); path.lineTo(x0 + w * .8f, y0 + h * .13f); path.lineTo(x0 + w * .86f, y0 + h * .38f); path.close();
+        fill(a(ac, .22f)); c.drawPath(path, p);
+        // farlar ve stoplar
+        fill(0xFFFFFFFF); p.setShadowLayer(w * .03f, 0, 0, 0xFFFFFFFF); c.drawRoundRect(x0 + w * .93f, y0 + h * .45f, x0 + w * .985f, y0 + h * .52f, w * .01f, w * .01f, p);
+        fill(0xFFFF2A40); p.setShadowLayer(w * .03f, 0, 0, 0xFFFF2A40); c.drawRoundRect(x0 + w * .025f, y0 + h * .48f, x0 + w * .06f, y0 + h * .58f, w * .01f, w * .01f, p);
+        // tekerlekler
+        for (float wx : new float[]{.24f, .78f}) {
+            fill(0xFF05070B); c.drawCircle(x0 + w * wx, y0 + h * .8f, h * .2f, p);
+            stroke(w * .014f, 0xFF8592A8); c.drawCircle(x0 + w * wx, y0 + h * .8f, h * .2f, p);
+            stroke(w * .008f, a(ac, .9f)); c.drawCircle(x0 + w * wx, y0 + h * .8f, h * .1f, p);
+        }
+        // zemin ışığı
+        fill(Color.BLACK); p.setShader(new RadialGradient(cx, y0 + h * 1.02f, w * .55f, a(ac, .45f), 0, Shader.TileMode.CLAMP)); c.drawOval(cx - w * .55f, y0 + h * .98f, cx + w * .55f, y0 + h * 1.08f, p);
     }
 
     /** Kullanıcı fotoğrafı: ortadan kırpılır, kadran okunsun diye karartılır ve tema rengine hafif boyanır */

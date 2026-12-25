@@ -8,10 +8,10 @@
     <string name="obd_full">%1$s%2$s</string>
     <string name="diag">Android Auto son bağlantı — Gösterge: %1$s · Radyo: %2$s</string>
     <string name="diag_never">henüz yok</string>
-    <string name="bg_title">Canlı gösterge arka planı (Koçak Radyo)</string>
-    <string name="bg_scene">Gece yolu</string>
+    <string name="bg_title">Göstergenin ortası (Koçak Radyo)</string>
+    <string name="bg_scene">CHERY</string>
     <string name="bg_photo">Fotoğrafım</string>
-    <string name="bg_plain">Sade</string>
+    <string name="bg_plain">Sade CHERY</string>
     <string name="bg_nopicker">Fotoğraf seçici açılamadı</string>
     <string name="bg_fail">Fotoğraf okunamadı, başka bir fotoğraf deneyin</string>
 </resources>

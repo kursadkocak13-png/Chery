@@ -60,7 +60,7 @@ public class RadioTest {
             Bitmap ph = null;
             if (k == 2) { ph = Bitmap.createBitmap(640, 400, Bitmap.Config.ARGB_8888); android.graphics.Canvas pc = new android.graphics.Canvas(ph);
                 android.graphics.Paint pp = new android.graphics.Paint(); pp.setShader(new android.graphics.LinearGradient(0, 0, 640, 400, 0xFF3A6EA5, 0xFFE8A040, android.graphics.Shader.TileMode.CLAMP)); pc.drawRect(0, 0, 640, 400, pp);
-                pp.setShader(null); pp.setColor(0xFF20242C); pc.drawRoundRect(140, 200, 500, 330, 40, 40, pp); }   // sahte araç fotoğrafı
+                pp.setShader(null); pp.setColor(0xFF20242C); pc.drawRoundRect(140, 200, 500, 330, 40, 40, pp); pp.setColor(0xFF101010); pc.drawCircle(220, 330, 45, pp); pc.drawCircle(420, 330, 45, pp); }   // sahte araç fotoğrafı
             Bitmap gb = g.artwork(f, k == 0 ? "♪ KRAL FM" : "Koçak Drive", 1234567, 480, k == 2 ? "photo" : "scene", ph);
             try (FileOutputStream o = new FileOutputStream(new File(System.getProperty("shots", "/tmp"), "gauge_art_" + tm[0] + ".png"))) { gb.compress(Bitmap.CompressFormat.PNG, 100, o); }
             k++;
