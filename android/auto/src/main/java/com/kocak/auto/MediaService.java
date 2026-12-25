@@ -59,11 +59,12 @@ public final class MediaService extends MediaBrowserService {
     static final String ROOT = "root", RADIO = "radio", FAV = "fav", MUSIC = "music";
     static final String API = "https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/TR?order=clickcount&reverse=true&limit=60&hidebroken=true";
     private static final String CH = "radyo";
-    private static final String A_FAV = "fav";
+    private static final String A_FAV = "fav", A_GAUGE = "gosterge";
+    static final String GAUGE = "g:live";
 
     /** Bir radyo istasyonu ya da şarkı */
     static final class Item {
-        String id, title, sub, url, icon; long dur; boolean local;
+        String id, title, sub, url, icon; long dur; boolean local, gauge;
         JSONObject json() throws Exception { return new JSONObject().put("id", id).put("t", title).put("s", sub).put("u", url).put("i", icon == null ? "" : icon); }
         static Item of(JSONObject o) { Item it = new Item(); it.id = o.optString("id"); it.title = o.optString("t"); it.sub = o.optString("s"); it.url = o.optString("u"); it.icon = o.optString("i"); return it; }
     }
@@ -94,7 +95,10 @@ public final class MediaService extends MediaBrowserService {
         setSessionToken(ses.getSessionToken());
         state(PlaybackState.STATE_NONE, null);
         for (Item it : favs()) known.put(it.id, it);
+        known.put(GAUGE, gaugeItem());
     }
+
+    static Item gaugeItem() { Item g = new Item(); g.id = GAUGE; g.title = "Canlı gösterge"; g.sub = "Hız, devir, motor ve depo · sessiz"; g.gauge = true; return g; }
 
     @Override public void onDestroy() {
         release();
@@ -125,6 +129,9 @@ public final class MediaService extends MediaBrowserService {
         switch (parent) {
             case ROOT: {
                 List<MediaBrowser.MediaItem> l = new ArrayList<>();
+                // haritasız kadran: Android Auto Play Store dışı haritalı uygulamaları gizlediği için gösterge burada
+                l.add(new MediaBrowser.MediaItem(new MediaDescription.Builder().setMediaId(GAUGE).setTitle("Canlı gösterge")
+                        .setSubtitle("Hız · devir · motor · depo").setIconBitmap(badge("⏱", 0xFF2FD189, 128)).build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
                 l.add(folder(RADIO, "Türk radyoları", "En çok dinlenenler", 0xFFFF3D7F, "📻"));
                 l.add(folder(FAV, "Favoriler", "Kalpli radyolarınız", 0xFFFFB020, "★"));
                 l.add(folder(MUSIC, "Telefondaki müzikler", "Cihazdaki şarkılar", 0xFF00E0FF, "♪"));
@@ -281,6 +288,7 @@ public final class MediaService extends MediaBrowserService {
             state(PlaybackState.STATE_ERROR, "\"" + query + "\" bulunamadı");
         }
         @Override public void onPlay() {
+            if (cur() != null && cur().gauge) { play(qi); return; }
             if (mp != null && qi >= 0) { if (focus()) { mp.start(); state(PlaybackState.STATE_PLAYING, null); } }
             else {
                 List<Item> f = favs();
@@ -295,6 +303,13 @@ public final class MediaService extends MediaBrowserService {
         @Override public void onSeekTo(long pos) { if (mp != null && cur() != null && cur().local) { mp.seekTo((int) pos); state(mp.isPlaying() ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, null); } }
         @Override public void onCustomAction(String action, Bundle extras) {
             if (A_FAV.equals(action) && cur() != null) { toggleFav(cur()); state(lastState, null); }
+            if (A_GAUGE.equals(action)) {
+                boolean on = !prefs.getBoolean("gaugeArt", true);
+                prefs.edit().putBoolean("gaugeArt", on).apply();
+                Item it = cur();
+                if (it != null) { if (!on) { art = cover(it); meta(it); } else tick.run(); }
+                state(lastState, null);
+            }
         }
     };
 
@@ -306,10 +321,18 @@ public final class MediaService extends MediaBrowserService {
         qi = i;
         Item it = cur();
         if (it == null) return;
+        if (it.gauge) {
+            // ses yok: yalnızca canlı kadran (ses odağı alınmaz, başka uygulamanın müziği kesilmez)
+            startData();
+            state(PlaybackState.STATE_PLAYING, null);
+            tick.run();
+            return;
+        }
         if (!focus()) { state(PlaybackState.STATE_ERROR, "Ses kanalı alınamadı"); return; }
         art = cover(it);
         meta(it);
         state(PlaybackState.STATE_BUFFERING, null);
+        if (prefs.getBoolean("gaugeArt", true)) { startData(); h.removeCallbacks(tick); h.postDelayed(tick, 1500); }
         try {
             mp = new MediaPlayer();
             mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
@@ -323,9 +346,41 @@ public final class MediaService extends MediaBrowserService {
         } catch (Exception e) {
             state(PlaybackState.STATE_ERROR, "Yayın açılamadı");
         }
-        if (!it.local && it.icon != null && it.icon.startsWith("http")) loadLogo(it);
+        if (!it.local && it.icon != null && it.icon.startsWith("http") && !prefs.getBoolean("gaugeArt", true)) loadLogo(it);
         if (it.local) loadThumb(it);
     }
+
+    // ---------- canlı gösterge (saniyede bir kapak ve başlık yenilenir)
+    private Data data;
+    private final Gauges gz = new Gauges();
+    private void startData() {
+        if (data == null) data = Data.get(this);
+        if (Perms.location(this)) data.startLocation();
+        if (Perms.bluetooth(this)) data.obd.restore();
+    }
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            h.removeCallbacks(this);
+            Item it = cur();
+            if (it == null || data == null) return;
+            if (!it.gauge && !prefs.getBoolean("gaugeArt", true)) return;
+            boolean live = lastState == PlaybackState.STATE_PLAYING || lastState == PlaybackState.STATE_BUFFERING;
+            Gauges.Frame f = Gauges.frame(data);
+            gz.setup(data.theme(), data.mode());
+            long now = System.currentTimeMillis();
+            art = gz.artwork(f, it.gauge ? Gauges.modeName(data.mode()) + " · Koçak Drive" : "♪ " + it.title, now, 480);
+            String line = (f.noSpeed ? "GPS bekleniyor" : Math.round(f.v) + " km/h") + " · " + Math.round(f.rpm / 50) * 50 + " rpm"
+                    + (Double.isNaN(f.coolant) ? "" : " · " + Math.round(f.coolant) + "°C") + (Double.isNaN(f.fuel) ? "" : " · %" + Math.round(f.fuel));
+            MediaMetadata.Builder b = new MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_MEDIA_ID, it.id)
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, it.gauge ? line : it.title)
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, it.gauge ? (Double.isNaN(f.cons) ? "Canlı gösterge" : Gauges.num(f.cons, 1) + " " + f.consUnit) : line)
+                    .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
+                    .putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, art);
+            ses.setMetadata(b.build());
+            if (live) h.postDelayed(this, 1000);
+        }
+    };
 
     private void meta(Item it) {
         MediaMetadata.Builder b = new MediaMetadata.Builder()
@@ -349,11 +404,16 @@ public final class MediaService extends MediaBrowserService {
         if (it != null && it.local) act |= PlaybackState.ACTION_SEEK_TO;
         long pos = mp != null && it != null && it.local ? safePos() : PlaybackState.PLAYBACK_POSITION_UNKNOWN;
         PlaybackState.Builder b = new PlaybackState.Builder().setActions(act).setState(st, pos, st == PlaybackState.STATE_PLAYING ? 1f : 0f);
-        if (it != null && !it.local) {
+        if (it != null) {
+            boolean g = prefs.getBoolean("gaugeArt", true);
+            if (!it.gauge) b.addCustomAction(new PlaybackState.CustomAction.Builder(A_GAUGE, g ? "Kapakta göstergeyi kapat" : "Kapakta gösterge", R.drawable.ic_launcher_mono).build());
+        }
+        if (it != null && !it.local && !it.gauge) {
             boolean f = isFav(it.id);
             b.addCustomAction(new PlaybackState.CustomAction.Builder(A_FAV, f ? "Favorilerden çıkar" : "Favorilere ekle", f ? R.drawable.ic_fav_on : R.drawable.ic_fav_off).build());
         }
         if (err != null) b.setErrorMessage(err);
+        if (st == PlaybackState.STATE_PLAYING && it != null && (it.gauge || prefs.getBoolean("gaugeArt", true)) && data != null) { h.removeCallbacks(tick); h.post(tick); }
         ses.setPlaybackState(b.build());
         ses.setActive(st != PlaybackState.STATE_NONE && st != PlaybackState.STATE_STOPPED);
         if (st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING) fg(true); else fg(false);

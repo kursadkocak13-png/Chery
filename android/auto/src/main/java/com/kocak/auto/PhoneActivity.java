@@ -180,7 +180,8 @@ public final class PhoneActivity extends Activity implements Data.Listener {
             "Sağ üstteki üç nokta menüsünden “Geliştirici ayarları”na girip “Bilinmeyen kaynaklar”ı açın.",
             "“Başlatıcıyı özelleştir” bölümünde Koçak Drive Auto ve Koçak Radyo işaretli olsun.",
             "Telefonu araca bağlayın, ekrandaki Koçak Drive Auto simgesine dokunun.",
-            "Müzik için Koçak Radyo'yu açın: Türk radyoları, favoriler (kalp düğmesi) ve telefondaki şarkılar. Navigasyon konuşurken ses kısılır."};
+            "Müzik için Koçak Radyo'yu açın: Türk radyoları, favoriler (kalp düğmesi) ve telefondaki şarkılar. Navigasyon konuşurken ses kısılır.",
+            "Haritalı ekran Android Auto listesinde çıkmıyorsa: Koçak Radyo → “Canlı gösterge”. Radyo çalarken de kapakta canlı hız, devir, motor ve depo görünür (kadran düğmesiyle açılıp kapanır)."};
         for (int i = 0; i < steps.length; i++) {
             LinearLayout sr = row(); sr.setPadding(0, dp(5), 0, dp(5));
             TextView no = text(String.valueOf(i + 1), 13, Color.BLACK, true);

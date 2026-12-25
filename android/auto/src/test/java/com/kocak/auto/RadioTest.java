@@ -51,6 +51,17 @@ public class RadioTest {
         assertEquals(512, b.getWidth());
         File out = new File(System.getProperty("shots", "/tmp"), "radio_cover.png");
         try (FileOutputStream o = new FileOutputStream(out)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
+        // haritasız kadran kapağı (Android Auto medya ekranı)
+        int k = 0;
+        for (String[] tm : new String[][]{{"neon", "normal"}, {"pist", "sport"}, {"luks", "eco"}}) {
+            Gauges g = new Gauges(); g.setup(tm[0], tm[1]);
+            Gauges.Frame f = new Gauges.Frame(); f.v = 87 + k * 20; f.rpm = 2400 + k * 1500; f.coolant = 91; f.fuel = 64; f.cons = 6.2; f.volt = 14.2; f.rpmReal = true; f.trip = 23.4;
+            if (k == 1) { f.mil = true; f.dtc = 1; }
+            Bitmap gb = g.artwork(f, k == 0 ? "♪ KRAL FM" : "SPORT · Koçak Drive", 0, 480);
+            try (FileOutputStream o = new FileOutputStream(new File(System.getProperty("shots", "/tmp"), "gauge_art_" + tm[0] + ".png"))) { gb.compress(Bitmap.CompressFormat.PNG, 100, o); }
+            k++;
+        }
+        assertEquals(MediaService.GAUGE, MediaService.gaugeItem().id);
         Bitmap row = Bitmap.createBitmap(4 * 140, 140, Bitmap.Config.ARGB_8888);
         android.graphics.Canvas c = new android.graphics.Canvas(row);
         String[] n = {"Türk radyoları", "Favoriler", "KRAL FM", "Süper FM"};
